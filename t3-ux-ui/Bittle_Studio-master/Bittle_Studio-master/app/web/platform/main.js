@@ -12,6 +12,7 @@ import { initScan } from './scan.js';
 import { createEnvironment } from './environment.js';
 import { initRobotStatus } from './robot-status.js';
 import { initMarkers } from './markers.js';
+import { initNav } from './nav.js';
 
 const twin = createTwin($('#twinView'), $('#twinOverlay'));
 const robot = createRobot();
@@ -147,7 +148,8 @@ initCamera({
 });
 
 // "Waar ben ik?": ArUco markers in the camera picture give the robot's place on the map.
-initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose()['neck-joint'] });
+const nav = initNav($('#navPanel'), { robot, getMap: () => mapEditor, mapApi: () => mapEditor });
+initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose()['neck-joint'], isBusy: () => nav.busy() });
 
 // Robot model
 async function chooseModel(id) {
@@ -179,8 +181,9 @@ async function boot() {
   // The map is its own module: if it fails to load, everything else still works.
   try {
     const { createMap } = await import('./map.js');
-    mapEditor = createMap($('#mapPanel'), { canEdit: info.can_edit, toast, onChange: map => scan.mapChanged(map) });
+    mapEditor = createMap($('#mapPanel'), { canEdit: info.can_edit, toast, onChange: map => { scan.mapChanged(map); twin.world?.setMap(map); } });
     scan.mapChanged(mapEditor.current());
+    twin.world?.setMap(mapEditor.current());
   } catch (error) {
     clear($('#mapPanel'), h('p', { class: 'error-text', text: 'De kaart kon niet laden: ' + error.message }));
   }

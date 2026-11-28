@@ -1,0 +1,16 @@
+{
+ "note": "SIM values from the PyBullet simulation on flat ground; NOT measured on a real robot.",
+ "measured": "2026-11-28",
+ "window_s": [
+  2.0,
+  6.0
+ ],
+ "kwkF_m_s": 0.0523,
+ "kwkF_latency_s": 0.22,
+ "kbk_m_s": -0.0832,
+ "kbk_latency_s": 0.39,
+ "kvtL_deg_s": 10.4,
+ "kvtL_latency_s": 1.19,
+ "kvtR_deg_s": -10.17,
+ "kvtR_latency_s": 1.39
+}

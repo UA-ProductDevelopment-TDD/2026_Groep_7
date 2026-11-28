@@ -1,11 +1,12 @@
 // "Waar ben ik?": asks the platform server to look for the map's ArUco markers in the camera picture
 // (GET /api/markers/detect) and shows what it found over the camera image and as a robot position.
 import { $, h, clear, toast, api } from './ui.js';
+import { setPose } from './pose.js';
 
 const EVERY_MS = 2000, FADE_MS = 8000;
 
 /** `getMap()` returns the map editor (or null), `getNeck()` the neck angle in degrees. */
-export function initMarkers({ getMap, getNeck }) {
+export function initMarkers({ getMap, getNeck, isBusy = () => false }) {
   const image = $('#cameraImage'), canvas = $('#markerBoxes');
   const button = $('#markersDetect'), auto = $('#markersAuto'), result = $('#markersResult');
   let busy = false, timer = 0, last = null, fade = 0;
@@ -75,19 +76,25 @@ export function initMarkers({ getMap, getNeck }) {
 
   function use(robot) {
     const map = getMap();
+    setPose({ x: robot.x, y: robot.y, heading: robot.heading, source: 'marker', quality: robot.quality });
     if (map?.setMapRobot?.({ x: robot.x, y: robot.y, heading: robot.heading })) toast('Robot op de kaart gezet. Vergeet niet op te slaan.');
-    else toast('De kaart kan niet gewijzigd worden.', true);
+    else toast('Positie gebruikt (de kaart zelf kan niet gewijzigd worden).');
   }
 
   async function detect() {
-    if (busy) return;
+    if (busy || isBusy()) return;   // not while the navigation drives the robot and the camera
     busy = true;
     button.disabled = true;
     try {
       const map = getMap()?.current();
       if (!map?.name) throw new Error('Kies of bewaar eerst een kaart met markers: de positie wordt tegen de opgeslagen kaart berekend.');
       const neck = Number(getNeck()) || 0;
-      show(await api(`/api/markers/detect?map=${encodeURIComponent(map.name)}&neck=${encodeURIComponent(neck)}`));
+      const data = await api(`/api/markers/detect?map=${encodeURIComponent(map.name)}&neck=${encodeURIComponent(neck)}`);
+      show(data);
+      // "Automatisch": every good fix is used as the robot's position
+      if (auto.checked && data.robot && (data.robot.quality >= 0.5 || data.robot.markers >= 2)) {
+        setPose({ x: data.robot.x, y: data.robot.y, heading: data.robot.heading, source: 'marker', quality: data.robot.quality });
+      }
     } catch (error) {
       drawOverlay(null);
       clear(result, h('p', { class: 'warn-text', role: 'alert', text: error.message }));

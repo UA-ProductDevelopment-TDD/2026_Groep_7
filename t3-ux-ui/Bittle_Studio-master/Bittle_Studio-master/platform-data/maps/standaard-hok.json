@@ -1,0 +1,184 @@
+{
+ "format": "bittle-map",
+ "version": 1,
+ "name": "standaard-hok",
+ "notes": "Standaard hok, uit schets. Oorsprong = zuidwest-binnenhoek van het hek; x oost, y noord. Schaal: robotlengte 0.2 m = 81 px (aanname, [ONBEKEND] meet de echte Bittle). Dock: x,y = robotmidden als de robot gedockt staat (neus tegen de dock), heading 0 = naar het oosten (de robot loopt het dock in). Aanloop = (2.04, 0.24), 0.35 m voor de dockpositie, kijkrichting 0. Deur: opening in de zuidmuur van het hok. Markers: zie docs/standaard-hok.md. Gegenereerd met dev-tools/marker_coverage.py --build-map.",
+ "size": [
+  3.0,
+  2.0
+ ],
+ "items": [
+  {
+   "id": "hek",
+   "kind": "fence",
+   "label": "Omheining",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     2.78,
+     0
+    ],
+    [
+     2.78,
+     1.53
+    ],
+    [
+     0,
+     1.53
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "hok",
+   "kind": "house",
+   "label": "Kippenhok",
+   "x": 1.225,
+   "y": 0.85,
+   "w": 0.99,
+   "h": 0.64
+  },
+  {
+   "id": "eieren",
+   "kind": "zone",
+   "label": "Eieren",
+   "x": 1.59,
+   "y": 0.845,
+   "w": 0.18,
+   "h": 0.41
+  },
+  {
+   "id": "deur",
+   "kind": "zone",
+   "label": "Deur",
+   "x": 0.96,
+   "y": 0.53,
+   "w": 0.26,
+   "h": 0.04
+  },
+  {
+   "id": "dock",
+   "kind": "dock",
+   "label": "Dock",
+   "x": 2.39,
+   "y": 0.24,
+   "heading": 0
+  },
+  {
+   "id": "aanloop",
+   "kind": "label",
+   "label": "Aanloop",
+   "x": 2.04,
+   "y": 0.24
+  }
+ ],
+ "markers": [
+  {
+   "id": 0,
+   "x": 2.78,
+   "y": 0.24,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek oost, achter dock"
+  },
+  {
+   "id": 1,
+   "x": 0.0,
+   "y": 0.6,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek west, zuidelijk"
+  },
+  {
+   "id": 2,
+   "x": 0.0,
+   "y": 0.8,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek west, noordelijk"
+  },
+  {
+   "id": 3,
+   "x": 0.73,
+   "y": 0.73,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hok west, zuidelijk"
+  },
+  {
+   "id": 4,
+   "x": 0.73,
+   "y": 0.93,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hok west, noordelijk"
+  },
+  {
+   "id": 5,
+   "x": 1.4,
+   "y": 1.53,
+   "yaw": -90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek noord, midden"
+  },
+  {
+   "id": 6,
+   "x": 1.4,
+   "y": 0.0,
+   "yaw": 90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek zuid, links"
+  },
+  {
+   "id": 7,
+   "x": 1.6,
+   "y": 0.0,
+   "yaw": 90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek zuid, rechts"
+  },
+  {
+   "id": 8,
+   "x": 2.78,
+   "y": 0.5,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek oost, boven dock"
+  },
+  {
+   "id": 9,
+   "x": 2.78,
+   "y": 0.9,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek oost, midden"
+  },
+  {
+   "id": 10,
+   "x": 2.78,
+   "y": 1.1,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "Hek oost, noordelijk"
+  }
+ ],
+ "robot": {
+  "x": 0.96,
+  "y": 0.34,
+  "heading": 90
+ }
+}

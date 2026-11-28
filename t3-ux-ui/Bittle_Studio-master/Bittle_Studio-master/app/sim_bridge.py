@@ -18,7 +18,7 @@ Sim conventions (NOT measured on a real robot):
     is [ONBEKEND]; so are the real pitch/roll signs.
   * P reply: "Voltage: x V" from the sim battery state of charge on a linear 6.4-8.4 V scale (a sim convention; the real
     discharge curve is [ONBEKEND]).
-Run: python app/sim_bridge.py --scenario markers-poc
+Run: python app/sim_bridge.py --map standaard-hok   (or --scenario markers-poc for the old coop world)
 """
 import argparse
 import asyncio
@@ -40,13 +40,12 @@ import pybullet as p
 import skills
 from coop import config
 from coop.session import CoopSession
+import sim_world
+from sim_world import MARKER_CELLS, MARKER_MARGIN, MARKER_THICKNESS, add_markers, marker_image, write_plate_obj  # noqa: F401
 
 ROBOT_PORT = 8791
 CAMERA_PORT = 3333
 DEFAULT_ORIGINS = ('http://127.0.0.1:8790', 'http://localhost:8790')
-MARKER_CELLS = 6        # a DICT_4X4_50 marker is 4x4 bits plus a black border of one cell
-MARKER_MARGIN = 1       # cells of white around it
-MARKER_THICKNESS = .004
 VOLT_EMPTY, VOLT_FULL = 6.4, 8.4
 POSE_SECONDS = .05      # an I pose is a target the servos reach in this time
 IMU_STREAM_HZ = 5.
@@ -61,56 +60,7 @@ def load_markers(path):
     return validate_markers(raw.get('markers') if isinstance(raw, dict) else raw)
 
 
-def marker_image(marker_id, cell=32):
-    """Grey image of an ArUco DICT_4X4_50 marker with a white border of one cell."""
-    import cv2
-    dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-    core = cv2.aruco.generateImageMarker(dictionary, int(marker_id), MARKER_CELLS * cell)
-    return cv2.copyMakeBorder(core, cell * MARKER_MARGIN, cell * MARKER_MARGIN, cell * MARKER_MARGIN,
-                              cell * MARKER_MARGIN, cv2.BORDER_CONSTANT, value=255)
-
-
-def write_plate_obj(file):
-    """Unit box (half extent 0.5) whose six faces each carry the whole texture; Bullet's own box UVs do not."""
-    faces = [((1, 0, 0), (0, 1, 0), (0, 0, 1)), ((-1, 0, 0), (0, -1, 0), (0, 0, 1)), ((0, 1, 0), (-1, 0, 0), (0, 0, 1)),
-             ((0, -1, 0), (1, 0, 0), (0, 0, 1)), ((0, 0, 1), (0, 1, 0), (-1, 0, 0)), ((0, 0, -1), (0, 1, 0), (1, 0, 0))]
-    lines = ['vt 0 0', 'vt 1 0', 'vt 1 1', 'vt 0 1']
-    for n, r, u in faces:
-        lines.append('vn %d %d %d' % n)
-    index = 0
-    for i, (n, r, u) in enumerate(faces):
-        for sr, su in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            v = [n[k] * .5 + r[k] * .5 * sr + u[k] * .5 * su for k in range(3)]
-            lines.append('v %g %g %g' % tuple(v))
-    for i in range(6):
-        b = i * 4
-        lines.append('f ' + ' '.join(f'{b + k + 1}/{k + 1}/{i + 1}' for k in range(4)))
-    Path(file).write_text('\n'.join(lines) + '\n')
-
-
-def add_markers(session, markers, folder):
-    """Add each marker as a thin textured static box (visible to camera and ToF). Returns [(marker, body id)]."""
-    import cv2
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    c, added = session.client, []
-    write_plate_obj(folder / 'plate.obj')
-    with session.lock:
-        for marker in markers:
-            file = folder / f"marker-{marker['id']}.png"
-            cv2.imwrite(str(file), cv2.cvtColor(marker_image(marker['id']), cv2.COLOR_GRAY2BGR))  # 3 channels: Bullet reads RGB
-            texture = p.loadTexture(str(file), physicsClientId=c)
-            full = marker['size_m'] * (MARKER_CELLS + 2 * MARKER_MARGIN) / MARKER_CELLS
-            half = [MARKER_THICKNESS / 2, full / 2, full / 2]  # local +x is the face normal
-            quaternion = p.getQuaternionFromEuler([0, 0, math.radians(marker['yaw'])])
-            z = session.world.height_at(marker['x'], marker['y']) + marker['height_m']
-            shape = p.createCollisionShape(p.GEOM_BOX, halfExtents=half, physicsClientId=c)
-            visual = p.createVisualShape(p.GEOM_MESH, fileName=str(folder / 'plate.obj'), meshScale=[h * 2 for h in half],
-                                         rgbaColor=[1, 1, 1, 1], physicsClientId=c)
-            body = p.createMultiBody(0, shape, visual, [marker['x'], marker['y'], z], quaternion, physicsClientId=c)
-            p.changeVisualShape(body, -1, textureUniqueId=texture, rgbaColor=[1, 1, 1, 1], physicsClientId=c)
-            added.append((marker, body))
-    return added
+# marker_image, write_plate_obj and add_markers live in sim_world (re-exported above for existing callers).
 
 
 # The simulated robot
@@ -157,7 +107,13 @@ class SimBridge:
     """A CoopSession plus everything the platform asks of a robot and a camera board."""
 
     def __init__(self, scenario, markers=(), width=320, height=240, hfov=53., camera_sensor='head-cam',
-                 tof_sensor='tof-front', quality=80, texture_folder=None):
+                 tof_sensor='tof-front', quality=80, texture_folder=None, world_map=None):
+        """world_map (a validated Platform map) builds the world from the map in the map frame; `scenario` is then only
+        the robot/sensor template (None = markers-poc) and the markers default to the map's markers."""
+        self.world_map = world_map
+        if world_map is not None:
+            scenario = sim_world.map_scenario(world_map, scenario)
+            markers = markers or world_map['markers']
         scenario = config.validate(scenario)
         vfov = math.degrees(2 * math.atan(math.tan(math.radians(hfov) / 2) * height / width))
         cameras = [s for s in scenario['sensors'] if s['id'] == camera_sensor and s['type'] == 'camera']
@@ -166,12 +122,26 @@ class SimBridge:
         cameras[0].update(width=width, height=height, fov=round(vfov, 3), rate=.5)  # frames are rendered on demand
         self.camera_sensor, self.tof_sensor, self.quality = camera_sensor, tof_sensor, quality
         self.width, self.height, self.hfov = width, height, hfov
-        self.session = CoopSession(scenario)
+        with sim_world.empty_coop_world(world_map is not None):
+            self.session = CoopSession(scenario)
         self.session.set_running(True)
         self.worker = threading.Thread(target=self.session.worker, daemon=True)
         self.worker.start()
         self._tmp = None if texture_folder else tempfile.TemporaryDirectory(prefix='bittle-sim-markers-')
-        self.markers = add_markers(self.session, markers, texture_folder or self._tmp.name) if markers else []
+        if world_map is not None:
+            with self.session.lock:
+                self.map_bodies = sim_world.add_map_objects(self.session.client, world_map)
+            width, height = world_map['size']
+            extent = (0., 0., width, height)
+        else:
+            self.map_bodies = []
+            half = [v / 2 for v in scenario['terrain']['size']]
+            extent = (-half[0], -half[1], half[0] * 2, half[1] * 2)
+        bodies = sim_world.snap_markers_to_walls(markers, world_map) if world_map is not None else markers
+        self.markers = [(m, body) for m, (_, body) in zip(markers, add_markers(
+            self.session, bodies, texture_folder or self._tmp.name))] if markers else []
+        self.view = sim_world.LiveView(self.session, extent, self.markers)
+        self.calibration = sim_world.load_calibration()
         self.random_mind = True
         self._frames, self._wanted, self._fps = None, 0., 6.
         self._frame_lock, self._frame_number, self._frame_jpeg = threading.Lock(), 0, b''
@@ -257,7 +227,11 @@ class SimBridge:
     def status(self):
         with self.session.lock:
             body = self.session.robot.body_state(self.session.world.height_at)
+            map_pose = {'x': round(body['position'][0], 3), 'y': round(body['position'][1], 3),
+                        'heading': round(wrap180(body['heading']), 1)} if self.world_map is not None else None
             return {'scenario': self.session.scenario['name'], 'time': round(self.session.time, 2),
+                    'map': self.world_map['name'] if self.world_map is not None else None, 'map_pose': map_pose,
+                    'calibration': self.calibration,
                     'running': self.session.running, 'camera': {'width': self.width, 'height': self.height,
                                                                 'hfov': self.hfov},
                     'position': [round(v, 3) for v in body['position'][:2]], 'heading': round(body['heading'], 1),
@@ -327,10 +301,10 @@ class Link:
 # Robot endpoint
 
 def create_app(bridge, origins=DEFAULT_ORIGINS, allowed_hosts=('127.0.0.1', 'localhost', '[::1]')):
-    from fastapi import FastAPI, WebSocket
+    from fastapi import FastAPI, HTTPException, WebSocket
     from fastapi.concurrency import run_in_threadpool
     from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import Response
+    from fastapi.responses import HTMLResponse, Response
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     from starlette.websockets import WebSocketDisconnect
 
@@ -341,6 +315,19 @@ def create_app(bridge, origins=DEFAULT_ORIGINS, allowed_hosts=('127.0.0.1', 'loc
     @app.get('/status')
     def status():
         return bridge.status()
+
+    @app.get('/')
+    def viewer():
+        return HTMLResponse(sim_world.VIEWER_HTML)
+
+    @app.get('/view/{kind}.jpg')
+    async def view(kind: str):
+        if kind not in ('top', 'chase'):
+            raise HTTPException(404)
+        jpeg = await run_in_threadpool(bridge.view.latest, kind)
+        if not jpeg:
+            raise HTTPException(503, 'no frame yet')
+        return Response(jpeg, media_type='image/jpeg', headers={'Cache-Control': 'no-store'})
 
     @app.post('/reset')
     def reset():
@@ -477,25 +464,37 @@ def start_xiao(bridge, host='127.0.0.1', port=CAMERA_PORT, fps=6.):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Bittle simulation bridge (fake XIAO camera + robot WebSocket)')
-    parser.add_argument('--scenario', default='default', help='name in coop-scenarios/ or a path to a scenario .json')
+    parser.add_argument('--map', help='name of a Platform map in platform-data/maps/ (or a path to a map .json): the 3D world is built from it, in the map frame')
+    parser.add_argument('--scenario', help='name in coop-scenarios/ or a path to a scenario .json (default: default; with --map only the robot/sensor template)')
     parser.add_argument('--width', type=int, default=320)
     parser.add_argument('--height', type=int, default=240)
     parser.add_argument('--hfov', type=float, default=53., help='horizontal field of view in degrees (platform default 53)')
     parser.add_argument('--fps', type=float, default=6., help='target camera frames per second')
-    parser.add_argument('--markers', help='markers JSON (list, or a platform map file); default: <scenario>.markers.json')
+    parser.add_argument('--markers', help='markers JSON (list, or a platform map file); default: the map\'s markers, or <scenario>.markers.json')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--camera-port', type=int, default=CAMERA_PORT)
     parser.add_argument('--robot-port', type=int, default=ROBOT_PORT)
     parser.add_argument('--origin', action='append', help='extra allowed browser origin for the robot WebSocket')
     args = parser.parse_args(argv)
-    path, scenario = resolve_scenario(args.scenario)
-    marker_file = Path(args.markers) if args.markers else default_markers_file(path)
-    markers = load_markers(marker_file) if marker_file else []
-    bridge = SimBridge(scenario, markers, args.width, args.height, args.hfov)
+    world_map, marker_file = None, None
+    if args.map:
+        try:
+            world_map = sim_world.load_map(args.map)
+        except (OSError, ValueError, KeyError) as error:
+            raise SystemExit(f'Map "{args.map}" cannot be used: {error}')
+        scenario = resolve_scenario(args.scenario)[1] if args.scenario else None
+        markers = load_markers(args.markers) if args.markers else world_map['markers']
+        marker_file = args.markers or f'map {world_map["name"]}'
+    else:
+        path, scenario = resolve_scenario(args.scenario or 'default')
+        marker_file = Path(args.markers) if args.markers else default_markers_file(path)
+        markers = load_markers(marker_file) if marker_file else []
+    bridge = SimBridge(scenario, markers, args.width, args.height, args.hfov, world_map=world_map)
     xiao = start_xiao(bridge, args.host, args.camera_port, args.fps)
     print(f'Sim camera (SSCMA AT) on {args.host}:{args.camera_port}  ->  platform camera port wifi://{args.host}:{args.camera_port}')
     print(f'Sim robot on ws://{args.host}:{args.robot_port}/ws   status: http://{args.host}:{args.robot_port}/status')
-    print(f'Scenario "{bridge.session.scenario["name"]}", {len(markers)} markers ({marker_file}), '
+    print(f'Live viewer: http://{args.host}:{args.robot_port}/   (top view + chase view)')
+    print(f'{"Map" if world_map else "Scenario"} "{bridge.session.scenario["name"]}", {len(markers)} markers ({marker_file}), '
           f'{args.width}x{args.height} px, horizontal FOV {args.hfov} deg. Ctrl+C stops.', flush=True)
     import uvicorn
     try:

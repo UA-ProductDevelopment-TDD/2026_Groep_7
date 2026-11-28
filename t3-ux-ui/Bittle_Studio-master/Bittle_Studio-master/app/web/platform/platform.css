@@ -163,3 +163,9 @@ table.layout-table select, table.layout-table input { width: 60px; }
 #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #233545; border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 80vw; z-index: 50; }
 #toast.show { opacity: 1; }
 #toast.error { border-color: var(--bad); color: #ffd7d7; }
+
+/* Navigatie */
+.nav-history { margin: 4px 0 0; max-height: 180px; overflow: auto; font: 11px/1.4 ui-monospace, Consolas, monospace; color: var(--muted); white-space: pre-wrap; }
+.nav-setting input[type=number] { width: 70px; }
+.nav-setting .note { margin: 0; }
+#locateProgress { min-height: 1.4em; }

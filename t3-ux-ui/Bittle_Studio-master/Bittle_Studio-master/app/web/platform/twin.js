@@ -1,10 +1,13 @@
 // The 3D robot: a URDF (stock Bittle or the crab legs) drawn with three.js, posed by joint angles in degrees.
-// No physics: the body stays in place and is lowered so the lowest foot touches the floor. play() animates a plan of
+// Scene frame = MAP frame (see world3d.js): +x east, +y north, +z up, metres. The Bittle URDF looks along its own +y,
+// so a robot with map heading H (degrees CCW from +x) is rotated about z by H - 90 degrees.
+// No physics: the body stays where placeRobot() puts it and is lowered so the lowest foot touches the floor. play() animates a plan of
 // segments [[seconds, {joint: degrees}]] the way the firmware moves between frames, so the twin and the robot keep time.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { createWorld3d } from './world3d.js';
 
 const numbers = (text, fallback) => (text ? text.trim().split(/\s+/).map(Number) : fallback);
 const colourOf = link => (/knee|cover|head|neck/.test(link) ? '#eab94f' : /shoulder/.test(link) ? '#38444f' : /board|imu/.test(link) ? '#355c43' : '#61707b');
@@ -84,7 +87,7 @@ export function createTwin(container, overlay) {
   }
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#111c26');
-  const camera = new THREE.PerspectiveCamera(38, 1, .01, 50);
+  const camera = new THREE.PerspectiveCamera(38, 1, .01, 1000);
   camera.up.set(0, 0, 1);
   camera.position.set(.3, -.28, .2);
   scene.add(new THREE.HemisphereLight('#dfe9f3', '#2a3540', 1.1));
@@ -93,16 +96,20 @@ export function createTwin(container, overlay) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.5, near: .1, far: 6 });
-  scene.add(sun);
+  scene.add(sun, sun.target);
+  const stage = new THREE.Group();  // the empty-room floor, shown only while no map is loaded (world3d.js draws the map's own)
+  scene.add(stage);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshStandardMaterial({ color: '#1e2c38', roughness: 1 }));
   floor.receiveShadow = true;
-  scene.add(floor);
+  stage.add(floor);
   const grid = new THREE.GridHelper(2.4, 24, '#36506a', '#26394b');
   grid.rotation.x = Math.PI / 2;  // GridHelper lies in xz; the URDF world is z-up
   grid.position.z = .0005;
-  scene.add(grid);
+  stage.add(grid);
   const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, .17, .001), .08, '#7cc4fa', .03, .02);
-  scene.add(arrow);  // the robot's forward direction (+y in the Bittle URDF)
+  const arrowHolder = new THREE.Group();  // follows the robot; the arrow is the robot's forward direction (+y in the Bittle URDF)
+  arrowHolder.add(arrow);
+  scene.add(arrowHolder);
 
   let controls = null;
   if (renderer) {
@@ -116,6 +123,11 @@ export function createTwin(container, overlay) {
   }
 
   let robot = null, joints = {}, pose = {}, dirty = true, animation = null;
+  const place = { x: 0, y: 0, heading: 90 };  // where the robot stands on the map (metres, degrees CCW from +x); 90 = facing +y
+  let bounds = { minX: -1.2, minY: -1.2, maxX: 1.2, maxY: 1.2 };  // what the top view / overview must show (set by world3d)
+  let mode = 'free', freeView = null;
+  const modeListeners = new Set();
+  const desiredEye = new THREE.Vector3(), desiredLook = new THREE.Vector3(), look = new THREE.Vector3();
   const box = new THREE.Box3();
 
   function resize() {
@@ -125,6 +137,7 @@ export function createTwin(container, overlay) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    if (mode === 'top') applyTop();
     dirty = true;
   }
   new ResizeObserver(resize).observe(container);
@@ -140,7 +153,8 @@ export function createTwin(container, overlay) {
 
   function frame() {
     requestAnimationFrame(frame);
-    controls?.update();
+    if (mode === 'free') controls?.update();   // update() would re-aim the camera at its orbit target
+    if (mode === 'follow') followStep();
     if (dirty && renderer) {
       renderer.render(scene, camera);
       dirty = false;
@@ -162,6 +176,71 @@ export function createTwin(container, overlay) {
     dirty = true;
   }
 
+
+  // ---- the robot on the map, and the camera that looks at it
+  /** Put the robot at a map pose (metres, degrees CCW from +x). The legs keep following the joint angles. */
+  function placeRobot(x, y, heading) {
+    if (Number.isFinite(x) && Number.isFinite(y)) Object.assign(place, { x, y, heading: Number.isFinite(heading) ? heading : place.heading });
+    const yaw = THREE.MathUtils.degToRad(place.heading - 90);   // URDF forward is +y, map heading 0 is +x
+    if (robot) { robot.position.x = place.x; robot.position.y = place.y; robot.rotation.z = yaw; }
+    arrowHolder.position.set(place.x, place.y, 0);
+    arrowHolder.rotation.z = yaw;
+    sun.position.set(place.x + 1, place.y - 1.5, 2.5);          // the shadow box follows the robot
+    sun.target.position.set(place.x, place.y, 0);
+    if (mode === 'top') applyTop();
+    dirty = true;
+  }
+
+  function applyTop() {
+    const cx = (bounds.minX + bounds.maxX) / 2, cy = (bounds.minY + bounds.maxY) / 2;
+    const w = Math.max(.5, bounds.maxX - bounds.minX), h = Math.max(.5, bounds.maxY - bounds.minY);
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const z = Math.max(h / 2 / t, w / 2 / (t * camera.aspect)) * 1.08;
+    camera.up.set(0, 1, 0);                                      // looking straight down: north is up the screen
+    camera.position.set(cx, cy, z);
+    camera.lookAt(cx, cy, 0);
+    dirty = true;
+  }
+
+  function followStep() {
+    const a = THREE.MathUtils.degToRad(place.heading), fx = Math.cos(a), fy = Math.sin(a);
+    desiredEye.set(place.x - fx * .7, place.y - fy * .7, .42);   // behind and above
+    desiredLook.set(place.x + fx * .2, place.y + fy * .2, .06);
+    if (camera.position.distanceTo(desiredEye) < 1e-4 && look.distanceTo(desiredLook) < 1e-4) return;
+    if (camera.position.distanceTo(desiredEye) > 3) { camera.position.copy(desiredEye); look.copy(desiredLook); }  // far jump: no fly-through
+    camera.position.lerp(desiredEye, .2);
+    look.lerp(desiredLook, .2);
+    camera.lookAt(look);
+    dirty = true;
+  }
+
+  function overview() {
+    const cx = (bounds.minX + bounds.maxX) / 2, cy = (bounds.minY + bounds.maxY) / 2;
+    const span = Math.max(1, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
+    camera.position.set(cx, cy - span * .75, span * .85);
+    controls.target.set(cx, cy, 0);
+  }
+
+  /** 'follow' (behind and above the robot), 'top' (map from above) or 'free' (orbit). */
+  function setView(next) {
+    if (!['free', 'follow', 'top'].includes(next) || next === mode) return;
+    if (mode === 'free' && controls) freeView = { position: camera.position.clone(), target: controls.target.clone() };
+    mode = next;
+    camera.up.set(0, 0, 1);
+    if (controls) controls.enabled = mode === 'free';
+    if (mode === 'free') {
+      if (freeView) { camera.position.copy(freeView.position); controls?.target.copy(freeView.target); }
+      else lookAround(false);
+      controls?.update();
+    } else if (mode === 'top') {
+      applyTop();
+    } else {
+      look.set(place.x, place.y, .05);
+      followStep();
+    }
+    for (const listener of modeListeners) listener(mode);
+    dirty = true;
+  }
   async function load(url) {
     stop();
     say('3D-model laden…');
@@ -199,6 +278,7 @@ export function createTwin(container, overlay) {
     robot = root;
     joints = found;
     scene.add(robot);
+    placeRobot(place.x, place.y, place.heading);
     pose = Object.fromEntries(Object.keys(joints).map(name => [name, clamp(name, pose[name] ?? 0)]));
     apply();
     say('');
@@ -255,27 +335,36 @@ export function createTwin(container, overlay) {
     ended?.(true);
   }
 
-  // The surroundings (environment.js) live in the same scene; the view can step back to see them.
-  const near = { position: camera.position.clone(), target: new THREE.Vector3(0, 0, .06) };
+  // The surroundings (world3d.js, environment.js) live in the same scene; the view can step back to see them.
   function lookAround(wide) {
     if (!controls) return;
+    if (mode !== 'free') { mode = 'free'; camera.up.set(0, 0, 1); controls.enabled = true; for (const l of modeListeners) l(mode); }
     if (wide) {
-      camera.position.set(.9, -1.6, 1.3);
-      controls.target.set(0, .2, .05);
+      overview();                                                // the whole map
     } else {
-      camera.position.copy(near.position);
-      controls.target.copy(near.target);
+      camera.position.set(place.x + .3, place.y - .28, .2);       // close to the robot
+      controls.target.set(place.x, place.y, .06);
     }
     controls.update();
     dirty = true;
   }
-
-  return {
-    load, setPose, stop, play, resize, lookAround,
+  const api = {
+    load, setPose, stop, play, resize, lookAround, placeRobot, setView,
+    get view() { return mode; },
+    onView(listener) { modeListeners.add(listener); return () => modeListeners.delete(listener); },
+    /** What the top view and the overview must fit: {minX, minY, maxX, maxY} in map metres. */
+    setBounds(next) { bounds = next; if (mode === 'top') applyTop(); dirty = true; },
+    /** Show the plain empty floor (no map) or hide it (the map draws its own). */
+    showStage(on) { stage.visible = on; dirty = true; },
+    place: () => ({ ...place }),
+    container,
     add(object) { scene.add(object); dirty = true; },
     invalidate() { dirty = true; },
     pose: () => ({ ...pose }),
     limits: () => Object.fromEntries(Object.entries(joints).map(([name, j]) => [name, [j.lower, j.upper]])),
     get playing() { return !!animation; },
   };
+  api.world = createWorld3d(api);
+  container.__twin = api;  // so a debug console can reach the twin (container.__twin.world.setMap(map))
+  return api;
 }

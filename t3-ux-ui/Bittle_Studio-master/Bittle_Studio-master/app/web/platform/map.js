@@ -2,6 +2,8 @@
 // World units are metres, x to the east, y to the north; angles in degrees, 0 = east, counter-clockwise.
 // The map document follows validate_map() in app/bittle_platform/storage.py.
 
+import { getPose, setPose, onPose, getTruth, onTruth } from './pose.js';
+
 const API = '/api';
 const SNAP = 0.05;                 // 5 cm placement grid
 const ANGLE_SNAP = 5;
@@ -201,7 +203,15 @@ export function createMap(root, options = {}) {
     if (typeof onChange !== 'function') return;
     try { onChange(clone(map)); } catch (e) { console.error(e); }
   }
-  function changed() { touch(); fire(); syncForms(); requestDraw(); }
+  // The user placed or dragged the Robot: that is the new estimate (pose.js), so the 3D robot and the navigation follow.
+  let robotKey = null;
+  function syncUserRobot() {
+    const key = map.robot ? `${map.robot.x}|${map.robot.y}|${map.robot.heading}` : null;
+    if (key === robotKey) return;
+    robotKey = key;
+    if (map.robot) setPose({ x: map.robot.x, y: map.robot.y, heading: map.robot.heading, source: 'manual' });
+  }
+  function changed() { touch(); fire(); syncForms(); syncUserRobot(); requestDraw(); }
   // Run a mutation as one undoable step.
   function edit(fn) {
     if (!editable) return;
@@ -296,6 +306,7 @@ export function createMap(root, options = {}) {
   function resetState() {
     sel = null; draft = null; drag = null; calib = null; undoStack = []; dirty = false;
     pendingFit = false; hover = null;
+    robotKey = map.robot ? `${map.robot.x}|${map.robot.y}|${map.robot.heading}` : null;  // a loaded robot is not "placed by the user"
     if (tool !== 'select') tool = 'select';
     ensureBackground();
     needFit = true;
@@ -754,7 +765,7 @@ export function createMap(root, options = {}) {
         if (!d.moved && d.clearSel) select_(null);
         break;
       case 'move': case 'handle': case 'bgmove':
-        if (d.moved) fire();
+        if (d.moved) { fire(); syncUserRobot(); }
         break;
       case 'rect': {
         const w = Math.abs(d.b.x - d.a.x), h = Math.abs(d.b.y - d.a.y);
@@ -1358,9 +1369,34 @@ export function createMap(root, options = {}) {
         ctx.beginPath(); ctx.moveTo(X(trail[i - 1].x), Y(trail[i - 1].y)); ctx.lineTo(X(trail[i].x), Y(trail[i].y)); ctx.stroke();
       }
     }
-    if (live) drawRobot(live, true, false);
+    drawNav();
+    const truth = showTruth ? getTruth() : null;   // simulation ground truth: dashed outline, labelled "sim"
+    if (truth) {
+      drawRobot(truth, false, false);
+      ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = COLORS.robot; ctx.fillText('sim', X(truth.x) + 12, Y(truth.y) - 12);
+    }
+    if (live) drawRobot(live, true, false);   // the estimate from pose.js (setRobotPose is fed by onPose)
     drawScaleBar();
   }
+
+  // ---- navigation overlay: the planned path, its waypoints and the dock approach point (nav.js)
+  let navOverlay = null, showTruth = false;
+  function drawNav() {
+    if (!navOverlay?.points?.length) return;
+    ctx.save();
+    ctx.strokeStyle = '#4fd1e8'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.setLineDash([8, 5]);
+    ctx.beginPath();
+    navOverlay.points.forEach((p, i) => (i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))));
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#4fd1e8';
+    for (const p of navOverlay.points.slice(1)) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 4, 0, 7); ctx.fill(); }
+    const a = navOverlay.approach;
+    if (a) { ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(a.x), Y(a.y), 8, 0, 7); ctx.stroke(); }
+    ctx.restore();
+  }
+  function setNavOverlay(value) { navOverlay = value; requestDraw(); }
+  function setShowTruth(on) { showTruth = !!on; requestDraw(); }
 
   // ---- turn-and-scan layers: floor picture, viewing directions, measured outline, recognised things
   const OBJECT_COLORS = { fox: '#f0883e', chicken: '#f5f5f0', hen: '#f5f5f0', person: '#58a6ff', face: '#58a6ff' };
@@ -1469,6 +1505,11 @@ export function createMap(root, options = {}) {
   new ResizeObserver(resize).observe(stage);
   window.addEventListener('resize', resize);
 
+  // The estimate and the simulation truth come from pose.js
+  onPose(p => setRobotPose(p));
+  onTruth(() => requestDraw());
+  if (getPose()) setRobotPose(getPose());
+
   // initial state
   setEditable(editable);
   renderAllForms();
@@ -1485,6 +1526,8 @@ export function createMap(root, options = {}) {
     get dirty() { return dirty; },
     setRobotPose,
     setMapRobot,
+    setNavOverlay,
+    setShowTruth,
     setScans,
     addWalls,
     resize,

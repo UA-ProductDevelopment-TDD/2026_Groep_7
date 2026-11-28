@@ -68,9 +68,12 @@
     </div>
     <p class="note" id="cameraInfo" role="status"></p>
     <div class="row markers-bar">
-      <button type="button" id="markersDetect" title="Zoekt ArUco-markers van de opgeslagen kaart in het camerabeeld en berekent waar de robot staat">Waar ben ik? (markers)</button>
+      <button type="button" id="markersDetect" title="Zoekt ArUco-markers van de opgeslagen kaart in het camerabeeld en berekent waar de robot staat">Kijk 1x</button>
+      <button type="button" id="locateBtn" class="primary" title="Draait de nek en zo nodig het lijf tot een marker de positie van de robot geeft">Zoek mijn positie</button>
+      <button type="button" id="locateStop" class="danger" hidden title="Stopt meteen (ook Esc)">Stop</button>
       <label class="check"><input type="checkbox" id="markersAuto"> Automatisch elke 2 s</label>
     </div>
+    <p class="note" id="locateProgress" role="status"></p>
     <div id="markersResult" role="status"></div>
   </section>
 
@@ -89,6 +92,7 @@
   <aside class="card side" aria-label="Besturing">
     <div class="tabs" role="tablist" id="tabList">
       <button type="button" role="tab" data-tab="drive" aria-selected="true">Besturen</button>
+      <button type="button" role="tab" data-tab="nav" aria-selected="false" tabindex="-1">Navigatie</button>
       <button type="button" role="tab" data-tab="status" aria-selected="false" tabindex="-1">Status</button>
       <button type="button" role="tab" data-tab="scan" aria-selected="false" tabindex="-1">Scannen</button>
       <button type="button" role="tab" data-tab="motions" aria-selected="false" tabindex="-1">Bewegingen</button>
@@ -96,6 +100,7 @@
       <button type="button" role="tab" data-tab="log" aria-selected="false" tabindex="-1">Logboek</button>
     </div>
     <div role="tabpanel" data-tab="drive" id="drivePanel"></div>
+    <div role="tabpanel" data-tab="nav" id="navPanel" hidden></div>
     <div role="tabpanel" data-tab="status" id="statusPanel" hidden></div>
     <div role="tabpanel" data-tab="scan" id="scanPanel" hidden></div>
     <div role="tabpanel" data-tab="motions" id="motionsPanel" hidden></div>

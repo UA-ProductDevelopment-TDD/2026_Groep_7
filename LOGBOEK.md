@@ -5,6 +5,7 @@
 
 | Datum | Wie | Subteam | Wat | Waar |
 |---|---|---|---|---|
+| 2026-11-28 | JolanDijkmans (met Claude Code) | UX/UI | Standaardhok (kaart op schaal, 11 markers), simulatie uit de kaart met live viewer, 3D-weergave met bewegende robot, "Zoek mijn positie" en "Naar laadstation". In simulatie 4x gedockt binnen 6 cm (richting 3-26° af). Niet getest op de robot | `t3-ux-ui/Bittle_Studio-master/Bittle_Studio-master/docs/standaard-hok.md`, `.../docs/navigatie.md` |
 | 2026-11-28 | JolanDijkmans (met Claude Code) | UX/UI | Platform uitgebreid op branch `ux/platform-integratie`: gyro en batterij uitlezen (`gp`/`gP`/`P`), ArUco-markers voor de robotpositie, simulatiebrug (nep-camera op poort 3333, robot via "Simulatie"). Alleen getest in testmodus en simulatie, niet op de robot | `t3-ux-ui/Bittle_Studio-master/Bittle_Studio-master/docs/markers.md`, `.../docs/simulatie-brug.md` |
 | 2026-11-01 | JolanDijkmans (met Codex) | UX/UI | Landlicht-prototype als uitgangspunt bewaard (D008); lokale architectuur, cloudopties en livebeeld onderzocht. Geen hardwaretest | `t3-ux-ui/prototype/stijlverkenning/README.md`, `t3-ux-ui/analyse/dashboard-lokaal-of-cloud.md` |
 | 2026-10-19 | JolanDijkmans (met Claude Code) | docs | Team 7 en link naar de organisatie-repo vastgelegd | `BESLUITEN.md` (D007), `README.md` |
