@@ -108,6 +108,29 @@ class LocateTests(unittest.TestCase):
         self.assertFalse(result['detections'][0]['known'])
         self.assertIsNone(result['robot'])
 
+    def test_rejection_reasons(self):
+        identity, face = np.zeros(3), np.array([0., 0., .5])
+        # camera on the marker's normal: fine
+        self.assertIsNone(markers.rejection_reason(np.array([math.pi, 0, 0.]), face, self.wall))
+        # camera behind the face (marker frame z < 0)
+        self.assertEqual(markers.rejection_reason(identity, face, self.wall), 'camera achter de marker')
+        # camera far to the side of the marker, but still in front of it
+        rvec = np.array([math.pi, 0, 0.])
+        rotation, _ = cv2.Rodrigues(rvec)
+        slanted = -rotation @ np.array([.5, 0., .02])     # camera at (0.5, 0, 0.02) in the marker frame
+        self.assertEqual(markers.rejection_reason(rvec, slanted, self.wall), 'te schuin gezien')
+
+    def test_known_marker_seen_too_slanted_gets_a_note(self):
+        # close to the wall marker and almost along its face: detected, known, but no usable pose
+        robot = {'x': 1.85, 'y': -.5, 'heading': 70.}
+        result = markers.locate(render([self.wall], robot), [self.wall], CAMERA)
+        found = [d for d in result['detections'] if d['id'] == 5]
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0]['known'])
+        self.assertIsNone(found[0]['robot'])
+        self.assertEqual(found[0].get('note'), 'te schuin gezien')
+        self.assertIsNone(result['robot'])
+
     def test_not_a_picture(self):
         with self.assertRaises(ValueError):
             markers.locate(b'not a jpeg', [], CAMERA)

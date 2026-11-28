@@ -95,6 +95,25 @@ def _unit(degrees):
     return np.array([math.cos(math.radians(degrees)), math.sin(math.radians(degrees))])
 
 
+def rejection_reason(rvec, tvec, marker):
+    """Why robot_from_marker would give None for this pose, in short Dutch, or None if the pose is usable."""
+    rotation, _ = cv2.Rodrigues(rvec)
+    cam_m = (-rotation.T @ tvec.reshape(3))
+    if cam_m[2] <= 0:
+        return 'camera achter de marker'
+    view = math.degrees(math.acos(max(-1., min(1., cam_m[2] / float(np.linalg.norm(cam_m))))))
+    if view > MAX_VIEW_DEG:
+        return 'te schuin gezien'
+    theta = math.radians(marker['yaw'])
+    to_world = np.array([[-math.sin(theta), 0, math.cos(theta)],
+                         [math.cos(theta), 0, math.sin(theta)],
+                         [0, 1, 0]])
+    axis = to_world @ (rotation.T @ np.array([0, 0, 1.]))
+    if math.hypot(axis[0], axis[1]) < .2:
+        return 'kijkhoek onbruikbaar'
+    return None
+
+
 def robot_from_marker(rvec, tvec, marker, camera, neck=0., reproj=0., side_px=None):
     """Where the robot stands, from one marker seen at (rvec, tvec).
 
@@ -276,6 +295,8 @@ def locate(image, markers, camera, neck=0., matrix=None):
                 options = [(robot_from_marker(r, t, marker, camera, neck, e, entry['side_px']), r, t, e)
                            for r, t, e in candidates if e < error + 2.]
                 options = [o for o in options if o[0]]
+                if not options:
+                    entry['note'] = rejection_reason(rvec, tvec, marker) or 'kijkhoek onbruikbaar'
                 if options:
                     pose, rvec, tvec, error = min(options, key=lambda o: prior_cost(o[0], camera, neck))
                     # with the known height and tilt, the wrong one of the two poses fits the corners worse

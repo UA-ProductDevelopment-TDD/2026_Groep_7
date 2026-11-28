@@ -247,3 +247,28 @@ OPLEVERING:
 - Testresultaten (afstanden, matte/glanzende doelen, daglicht) in R/docs/ of de teammap.
 - Meld aan het einde: welke bestanden je las, wat je opsloeg en waar, wat openstaat en de volgende stap.
 ```
+
+## 10. Optie: tweede, zijwaartse afstandssensor (muurvolgen)
+
+Status: idee, niet besloten, niets gebouwd of getest. Het sluit aan op de patrouille die in de simulatie nog niet rondkomt (`docs/robottest-overdracht.md`).
+
+Idee:
+- De robot loopt tegen de klok in rond het hok: het hok ligt links, het hek rechts.
+- Een sensor naar het **hok** (links) is het nuttigst: het hok is een rechthoek, dus de afstand tot de hokmuur is overal gelijk te houden.
+- Regel op een vaste afstand tot de hokmuur met een P-regelaar (zoals een Lego Mindstorms-muurvolger). Dat houdt de zijpositie continu juist.
+- Markers aan de hokhoeken corrigeren richting en positie langs de muur. Aan elke hoek volgt een vaste bocht van 90 graden naar links.
+- Voordeel: geen stops voor fixes, dus sneller, en het lost precies de markerarme zone (zuidoost/oost) op.
+
+Gangbreedtes (uit `platform-data/maps/standaard-hok.json`: hek 2,78 x 1,53 m; hok x 0,73 tot 1,72 en y 0,53 tot 1,17 m):
+- Zuid: 0,53 m (tussen hek en hokmuur)
+- Noord: 0,36 m
+- West: 0,73 m
+- Oost: 1,06 m (met het dock op x = 2,39 m, dus de gang is daar niet vrij)
+- De getallen kloppen met de schatting (zuid ~53, noord ~36, west ~73, oost ~1 m). De deur in de zuidmuur van het hok onderbreekt de muur: de sensor meet daar een andere afstand (exacte opening: `[ONBEKEND]`, zie item "deur" in de kaart). Echte hokhoogte en wandmateriaal: `[ONBEKEND]` (glad of glanzend materiaal verstoort ToF, zie sectie 7).
+- Ter vergelijking: de patrouille loopt volgens `docs/standaard-hok.md:106` op 30 cm van het hok, behalve waar de noordgang te smal is.
+
+Hardwarepunten:
+- Twee VL53L0X of VL53L1X op dezelfde I2C-bus hebben hetzelfde standaardadres (0x29, sectie 3). Een adres wijzigen vraagt een extra pin (XSHUT) per sensor om de ene sensor uit te zetten terwijl de andere een nieuw adres krijgt.
+- Welke XIAO-pin daarvoor vrij is: `[ONBEKEND]` (zie sectie 4: ook of D4/D5 vrij zijn is `[ONBEKEND]`).
+- De camera-XIAO zit op de kop die met de nek draait. Een zijsensor hoort liefst vast op het lijf; zit hij op de kop, dan moet de nekhoek meegerekend worden. Waar op het lijf hij past en hoe hij daar op de XIAO aangesloten wordt: `[ONBEKEND]` (de XIAO zit op de kop).
+- Platformkant: `camera.py` bewaart maar één afstand (`cm`, `sensor`); een tweede sensor vraagt dus protocol- en platformwerk (`[ONBEKEND]` hoeveel). Het bestaande `BEAM` van 15 graden en de obstakelstop (`nav.js`, `OBSTACLE_CM`) kijken naar voren.

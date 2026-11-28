@@ -69,7 +69,11 @@ export function initMarkers({ getMap, getNeck, isBusy = () => false }) {
         h('div', { class: 'status-row' }, h('span', { text: 'Kwaliteit' }), h('strong', { class: 'status-value', text: `${number(robot.quality, 2)} · ${robot.markers} marker${robot.markers === 1 ? '' : 's'}${robot.spread_m != null ? ` · spreiding ${number(robot.spread_m, 2)} m` : ''}` })),
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', disabled: !map, onclick: () => use(robot) }, 'Gebruik als robotpositie')));
     } else if (detections.length) {
-      parts.push(h('p', { class: 'warn-text', text: 'Geen positie berekend: geen enkele gezien marker staat op de kaart.' }));
+      const known = detections.filter(d => d.known);
+      const reasons = [...new Set(known.map(d => d.note).filter(Boolean))];
+      parts.push(h('p', { class: 'warn-text', text: known.length
+        ? `Geen positie berekend: ${known.length === 1 ? 'marker wel herkend' : 'markers wel herkend'} maar ${reasons.length ? reasons.join(' / ') : 'niet bruikbaar'} (bv. te schuin of te dichtbij gezien). Draai de robot zodat hij een marker recht(er) ziet, of gebruik 'Zoek mijn positie'.`
+        : 'Geen positie berekend: geen enkele geziene marker staat op de kaart.' }));
     }
     clear(result, ...parts);
   }
