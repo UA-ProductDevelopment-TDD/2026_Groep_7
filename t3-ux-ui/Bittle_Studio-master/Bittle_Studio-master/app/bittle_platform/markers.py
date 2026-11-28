@@ -246,7 +246,7 @@ def combine(poses):
     cos = sum(w * math.cos(math.radians(p['heading'])) for w, p in zip(weights, poses))
     spread = max(math.hypot(p['x'] - x, p['y'] - y) for p in poses)
     return {'x': x, 'y': y, 'heading': math.degrees(math.atan2(sin, cos)), 'quality': float(weights.max()),
-            'markers': len(poses), 'spread_m': float(spread)}
+            'markers': len(poses), 'spread_m': float(spread), 'ambiguous': all(p.get('ambiguous') for p in poses)}
 
 
 def locate(image, markers, camera, neck=0., matrix=None):
@@ -285,6 +285,13 @@ def locate(image, markers, camera, neck=0., matrix=None):
                     fitted = min(fits, key=lambda f: f['reproj_px']) if fits else None
                     if fitted and fitted['reproj_px'] <= error + 1.5:   # the settings fit the picture: trust them
                         pose = fitted
+                    # Seen (nearly) face-on, the two poses of a flat marker fit equally well and lie far apart: the
+                    # one chosen is a coin toss, so it counts for little (and nav.js never takes a heading from it).
+                    if len(fits) >= 2:
+                        ordered = sorted(fits, key=lambda f: f['reproj_px'])
+                        if (ordered[1]['reproj_px'] - ordered[0]['reproj_px'] < 1.
+                                and math.hypot(ordered[0]['x'] - ordered[1]['x'], ordered[0]['y'] - ordered[1]['y']) > .05):
+                            pose = dict(pose, ambiguous=True, quality=pose['quality'] * .2)
                     poses.append(pose)
                     items.append((marker, found['corners']))
             entry['robot'] = pose

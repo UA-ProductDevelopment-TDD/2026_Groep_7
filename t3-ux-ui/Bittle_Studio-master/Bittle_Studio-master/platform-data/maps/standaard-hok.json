@@ -83,97 +83,142 @@
    "yaw": 180,
    "size_m": 0.1,
    "height_m": 0.1,
-   "label": "Hek oost, achter dock"
+   "label": "A · Dock"
   },
   {
    "id": 1,
-   "x": 0.0,
-   "y": 0.6,
-   "yaw": 0,
+   "x": 2.78,
+   "y": 0.52,
+   "yaw": 180,
    "size_m": 0.1,
    "height_m": 0.1,
-   "label": "Hek west, zuidelijk"
+   "label": "B · Dock hulp, oostrand"
   },
   {
    "id": 2,
+   "x": 0.78,
+   "y": 0.53,
+   "yaw": -90,
+   "size_m": 0.08,
+   "height_m": 0.1,
+   "label": "C · Hok hoek ZW zuidmuur, deur westkant"
+  },
+  {
+   "id": 3,
+   "x": 1.2,
+   "y": 0.53,
+   "yaw": -90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "D · Deur oostkant, zuidmuur"
+  },
+  {
+   "id": 4,
+   "x": 0.73,
+   "y": 0.61,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "E · Hok hoek ZW westmuur"
+  },
+  {
+   "id": 5,
+   "x": 0.73,
+   "y": 1.09,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "F · Hok hoek NW westmuur"
+  },
+  {
+   "id": 6,
+   "x": 1.72,
+   "y": 0.61,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "G · Hok hoek ZO oostmuur"
+  },
+  {
+   "id": 7,
+   "x": 1.72,
+   "y": 1.09,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "H · Hok hoek NO oostmuur"
+  },
+  {
+   "id": 8,
+   "x": 0.0,
+   "y": 0.4,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "I · Hek west, zuid"
+  },
+  {
+   "id": 9,
    "x": 0.0,
    "y": 0.8,
    "yaw": 0,
    "size_m": 0.1,
    "height_m": 0.1,
-   "label": "Hek west, noordelijk"
+   "label": "J · Hek west, midden"
   },
   {
-   "id": 3,
-   "x": 0.73,
-   "y": 0.73,
+   "id": 10,
+   "x": 0.0,
+   "y": 1.15,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "K · Hek west, noord"
+  },
+  {
+   "id": 11,
+   "x": 1.0,
+   "y": 0.0,
+   "yaw": 90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "L · Hek zuid, west"
+  },
+  {
+   "id": 12,
+   "x": 1.3,
+   "y": 0.0,
+   "yaw": 90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "M · Hek zuid, oost"
+  },
+  {
+   "id": 13,
+   "x": 2.78,
+   "y": 1.0,
    "yaw": 180,
    "size_m": 0.1,
    "height_m": 0.1,
-   "label": "Hok west, zuidelijk"
+   "label": "N · Hek oost, zuid"
   },
   {
-   "id": 4,
-   "x": 0.73,
-   "y": 0.93,
+   "id": 14,
+   "x": 2.78,
+   "y": 1.3,
    "yaw": 180,
    "size_m": 0.1,
    "height_m": 0.1,
-   "label": "Hok west, noordelijk"
+   "label": "O · Hek oost, noord"
   },
   {
-   "id": 5,
+   "id": 15,
    "x": 1.4,
    "y": 1.53,
    "yaw": -90,
    "size_m": 0.1,
    "height_m": 0.1,
-   "label": "Hek noord, midden"
-  },
-  {
-   "id": 6,
-   "x": 1.4,
-   "y": 0.0,
-   "yaw": 90,
-   "size_m": 0.1,
-   "height_m": 0.1,
-   "label": "Hek zuid, links"
-  },
-  {
-   "id": 7,
-   "x": 1.6,
-   "y": 0.0,
-   "yaw": 90,
-   "size_m": 0.1,
-   "height_m": 0.1,
-   "label": "Hek zuid, rechts"
-  },
-  {
-   "id": 8,
-   "x": 2.78,
-   "y": 0.5,
-   "yaw": 180,
-   "size_m": 0.1,
-   "height_m": 0.1,
-   "label": "Hek oost, boven dock"
-  },
-  {
-   "id": 9,
-   "x": 2.78,
-   "y": 0.9,
-   "yaw": 180,
-   "size_m": 0.1,
-   "height_m": 0.1,
-   "label": "Hek oost, midden"
-  },
-  {
-   "id": 10,
-   "x": 2.78,
-   "y": 1.1,
-   "yaw": 180,
-   "size_m": 0.1,
-   "height_m": 0.1,
-   "label": "Hek oost, noordelijk"
+   "label": "P · Hek noord, midden"
   }
  ],
  "robot": {

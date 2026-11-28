@@ -7,6 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/web/icon.svg">
 <link rel="stylesheet" href="/web/platform/platform.css">
 <link rel="stylesheet" href="/web/platform/map.css">
+<link rel="stylesheet" href="/web/platform/fox.css">
 <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/addons/":"/vendor/examples/jsm/"}}</script>
 </head>
 <body>
@@ -94,6 +95,7 @@
       <button type="button" role="tab" data-tab="drive" aria-selected="true">Besturen</button>
       <button type="button" role="tab" data-tab="nav" aria-selected="false" tabindex="-1">Navigatie</button>
       <button type="button" role="tab" data-tab="status" aria-selected="false" tabindex="-1">Status</button>
+      <button type="button" role="tab" data-tab="fox" aria-selected="false" tabindex="-1">Vos</button>
       <button type="button" role="tab" data-tab="scan" aria-selected="false" tabindex="-1">Scannen</button>
       <button type="button" role="tab" data-tab="motions" aria-selected="false" tabindex="-1">Bewegingen</button>
       <button type="button" role="tab" data-tab="motors" aria-selected="false" tabindex="-1">Motoren</button>
@@ -102,6 +104,7 @@
     <div role="tabpanel" data-tab="drive" id="drivePanel"></div>
     <div role="tabpanel" data-tab="nav" id="navPanel" hidden></div>
     <div role="tabpanel" data-tab="status" id="statusPanel" hidden></div>
+    <div role="tabpanel" data-tab="fox" id="foxPanel" hidden></div>
     <div role="tabpanel" data-tab="scan" id="scanPanel" hidden></div>
     <div role="tabpanel" data-tab="motions" id="motionsPanel" hidden></div>
     <div role="tabpanel" data-tab="motors" id="motorsPanel" hidden></div>

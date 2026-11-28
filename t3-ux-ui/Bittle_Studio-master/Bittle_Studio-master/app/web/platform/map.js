@@ -613,6 +613,13 @@ export function createMap(root, options = {}) {
   canvas.addEventListener('pointerdown', e => {
     canvas.focus({ preventScroll: true });
     if (drag) return;                              // ignore a second finger
+    if (picker && e.button === 0) {                // "Doel" mode of the navigation
+      const at = eventPos(e), done = picker;
+      picker = null; updateTools();
+      e.preventDefault();
+      done({ x: Math.round(at.x * 100) / 100, y: Math.round(at.y * 100) / 100 });
+      return;
+    }
     const ps = eventPos(e);
     const snapOn = !e.altKey;
     const p = snapPt(ps, snapOn);
@@ -1383,7 +1390,30 @@ export function createMap(root, options = {}) {
   // ---- navigation overlay: the planned path, its waypoints and the dock approach point (nav.js)
   let navOverlay = null, showTruth = false;
   function drawNav() {
-    if (!navOverlay?.points?.length) return;
+    if (!navOverlay) return;
+    const loop = navOverlay.patrol?.points;
+    if (loop?.length > 1) {   // patrol loop (green, closed, with the corners as squares and the direction as a small arrow)
+      ctx.save();
+      ctx.strokeStyle = '#56d364'; ctx.fillStyle = '#56d364'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      loop.forEach((p, i) => (i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))));
+      ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+      for (let i = 0; i < loop.length; i++) {
+        const p = loop[i], q = loop[(i + 1) % loop.length];
+        if (p.corner) ctx.fillRect(X(p.x) - 4, Y(p.y) - 4, 8, 8);
+        else { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 3, 0, 7); ctx.fill(); }
+        const a = Math.atan2(-(q.y - p.y), q.x - p.x), mx = X((p.x + q.x) / 2), my = Y((p.y + q.y) / 2);
+        if (!p.corner) { ctx.beginPath(); ctx.moveTo(mx + 9 * Math.cos(a), my + 9 * Math.sin(a)); ctx.lineTo(mx + 3 * Math.cos(a + 2.5), my + 3 * Math.sin(a + 2.5)); ctx.lineTo(mx + 3 * Math.cos(a - 2.5), my + 3 * Math.sin(a - 2.5)); ctx.closePath(); ctx.fill(); }
+      }
+      ctx.restore();
+    }
+    const goal = navOverlay.goal;
+    if (goal) {
+      ctx.save(); ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(X(goal.x), Y(goal.y), 8, 0, 7); ctx.moveTo(X(goal.x) - 12, Y(goal.y)); ctx.lineTo(X(goal.x) + 12, Y(goal.y)); ctx.moveTo(X(goal.x), Y(goal.y) - 12); ctx.lineTo(X(goal.x), Y(goal.y) + 12); ctx.stroke();
+      ctx.restore();
+    }
+    if (!navOverlay.points?.length) return;
     ctx.save();
     ctx.strokeStyle = '#4fd1e8'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.setLineDash([8, 5]);
     ctx.beginPath();
@@ -1396,6 +1426,10 @@ export function createMap(root, options = {}) {
     ctx.restore();
   }
   function setNavOverlay(value) { navOverlay = value; requestDraw(); }
+  // "Doel" mode: the next click on the map is handed to `cb({x, y})` (metres, map frame) instead of selecting or drawing
+  let picker = null;
+  function pickPoint(cb) { picker = cb; canvas.style.cursor = 'crosshair'; hint.textContent = 'Doel: klik een punt op de kaart waar de robot heen moet rijden (Esc stopt).'; }
+  function cancelPick() { picker = null; updateTools(); }
   function setShowTruth(on) { showTruth = !!on; requestDraw(); }
 
   // ---- turn-and-scan layers: floor picture, viewing directions, measured outline, recognised things
@@ -1527,6 +1561,8 @@ export function createMap(root, options = {}) {
     setRobotPose,
     setMapRobot,
     setNavOverlay,
+    pickPoint,
+    cancelPick,
     setShowTruth,
     setScans,
     addWalls,

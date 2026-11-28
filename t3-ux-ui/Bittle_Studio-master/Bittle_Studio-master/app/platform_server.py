@@ -10,6 +10,7 @@ this server keeps motions, maps and the motor layout, and reads the camera board
 """
 import argparse
 import ipaddress
+import re
 import time
 from contextlib import asynccontextmanager
 
@@ -22,7 +23,7 @@ from bittle_platform import camera as vision
 from bittle_platform import distance as distances
 from bittle_platform import models
 from bittle_platform.scan import Scans, summary
-from bittle_platform.storage import MODELS, Store
+from bittle_platform.storage import DATA, MODELS, Store
 from engine import ASSETS, ROOT
 
 PORT = 8790
@@ -316,6 +317,70 @@ async def markers_detect_image(request: Request, map: str = '', neck: float = 0.
     if not data or len(data) > 8 * 1024 * 1024:
         raise ValueError('De afbeelding mag hoogstens 8 MB zijn')
     return _locate(data, map, neck)
+
+
+# Fox detection: photos for training a Teachable Machine image model, and the exported model files (docs/vosherkenning.md).
+# /api/models already lists the robot models, so the Teachable Machine models are under /api/tm-models.
+
+TRAINING = DATA / 'training'
+TM_MODELS = DATA / 'models'
+LABEL = re.compile(r'[a-z0-9_-]{1,40}')
+MODEL_NAME = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9._-]{0,59}')
+MODEL_FILE = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\.(json|bin)')
+
+
+@app.post('/api/training/capture')
+def training_capture(label: str = ''):
+    """Save the newest camera frame as platform-data/training/<label>/<timestamp>.jpg."""
+    if not LABEL.fullmatch(label):
+        raise ValueError('Label: 1 tot 40 tekens, alleen kleine letters a-z, cijfers, - en _')
+    jpeg, number = camera.latest()
+    if jpeg is None:
+        raise KeyError('nog geen camerabeeld')
+    folder = TRAINING / label
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime('%Y%m%d-%H%M%S') + f'-{int(time.time() * 1000) % 1000:03d}'
+    # The Windows clock ticks about every 15 ms, so two quick captures can share a stamp: never overwrite.
+    path, extra = folder / f'{stamp}.jpg', 0
+    while path.exists():
+        extra += 1
+        path = folder / f'{stamp}-{extra}.jpg'
+    path.write_bytes(jpeg)
+    return {'label': label, 'file': path.name, 'count': len(list(folder.glob('*.jpg')))}
+
+
+@app.get('/api/training/summary')
+def training_summary():
+    """Number of photos per label."""
+    counts = {}
+    if TRAINING.is_dir():
+        for folder in sorted(TRAINING.iterdir()):
+            if folder.is_dir() and LABEL.fullmatch(folder.name):
+                counts[folder.name] = len(list(folder.glob('*.jpg')))
+    return {'labels': counts, 'total': sum(counts.values())}
+
+
+@app.get('/api/tm-models')
+def tm_models():
+    """Folders in platform-data/models/ that hold an exported Teachable Machine model (model.json + metadata.json)."""
+    found = []
+    if TM_MODELS.is_dir():
+        for folder in sorted(TM_MODELS.iterdir()):
+            if folder.is_dir() and MODEL_NAME.fullmatch(folder.name) \
+                    and (folder / 'model.json').is_file() and (folder / 'metadata.json').is_file():
+                found.append(folder.name)
+    return found
+
+
+@app.get('/models/{name}/{file}')
+def tm_model_file(name: str, file: str):
+    """One model file (.json or .bin), read-only; names are checked so nothing outside the model folder is served."""
+    if not MODEL_NAME.fullmatch(name) or not MODEL_FILE.fullmatch(file):
+        raise KeyError(f'{name}/{file}')
+    path = TM_MODELS / name / file
+    if not path.is_file():
+        raise KeyError(f'{name}/{file}')
+    return FileResponse(path, headers={'Cache-Control': 'no-cache'})
 
 
 app.mount('/web', StaticFiles(directory=ROOT / 'web'), name='web')

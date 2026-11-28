@@ -51,6 +51,22 @@ class MapWorldTest(unittest.TestCase):
                 self.assertAlmostEqual(pose['y'], y, delta=.05)
                 self.assertLess(abs(wrap(pose['heading'] - heading)), 2.)
 
+    def test_camera_mount_matches_the_platform_default_and_teleport_works(self):
+        from bittle_platform.scan import DEFAULT_CAMERA
+        for name, (world_map, bridge) in self.bridges.items():
+            with self.subTest(map=name):
+                bridge.reset()
+                status = bridge.teleport(1.0, 0.3, 30.)
+                pose = status['camera_pose']
+                self.assertAlmostEqual(status['map_pose']['x'], 1.0, delta=.02)
+                self.assertLess(abs(wrap(status['map_pose']['heading'] - 30.)), 1.)
+                ground = bridge.session.world.height_at(pose['x'], pose['y'])
+                self.assertAlmostEqual(pose['z'] - ground, DEFAULT_CAMERA['height'], delta=.012)  # the body settles a few mm
+                self.assertAlmostEqual(pose['forward_of_body_m'], DEFAULT_CAMERA['forward'], delta=.006)
+                self.assertLess(abs(wrap(pose['yaw'] - status['map_pose']['heading'])), 1.)
+                self.assertLess(abs(pose['pitch'] - DEFAULT_CAMERA['tilt']), 1.)
+                self.assertEqual((pose['width'], pose['height'], pose['hfov']), (320, 240, 53.))
+
     def test_no_offset_between_sim_and_map(self):
         for name, (world_map, bridge) in self.bridges.items():
             with self.subTest(map=name):

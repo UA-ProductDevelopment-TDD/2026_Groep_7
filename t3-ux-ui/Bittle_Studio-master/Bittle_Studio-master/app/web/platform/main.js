@@ -13,6 +13,7 @@ import { createEnvironment } from './environment.js';
 import { initRobotStatus } from './robot-status.js';
 import { initMarkers } from './markers.js';
 import { initNav } from './nav.js';
+import { initFox } from './fox.js';
 
 const twin = createTwin($('#twinView'), $('#twinOverlay'));
 const robot = createRobot();
@@ -149,6 +150,7 @@ initCamera({
 
 // "Waar ben ik?": ArUco markers in the camera picture give the robot's place on the map.
 const nav = initNav($('#navPanel'), { robot, getMap: () => mapEditor, mapApi: () => mapEditor });
+try { initFox($('#foxPanel'), { robot }); } catch (error) { console.error('Vos-paneel', error); }
 initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose()['neck-joint'], isBusy: () => nav.busy() });
 
 // Robot model

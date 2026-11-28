@@ -107,7 +107,7 @@ class SimBridge:
     """A CoopSession plus everything the platform asks of a robot and a camera board."""
 
     def __init__(self, scenario, markers=(), width=320, height=240, hfov=53., camera_sensor='head-cam',
-                 tof_sensor='tof-front', quality=80, texture_folder=None, world_map=None):
+                 tof_sensor='tof-front', quality=80, texture_folder=None, world_map=None, align_camera=True):
         """world_map (a validated Platform map) builds the world from the map in the map frame; `scenario` is then only
         the robot/sensor template (None = markers-poc) and the markers default to the map's markers."""
         self.world_map = world_map
@@ -147,6 +147,31 @@ class SimBridge:
         self._frame_lock, self._frame_number, self._frame_jpeg = threading.Lock(), 0, b''
         self.yaw0 = self._heading()
         self.notes = []
+        if align_camera:
+            self.align_camera_mount()
+
+    def align_camera_mount(self, iterations=3):
+        """Make the sim head camera sit where the PLATFORM's default camera settings say it does (height, forward offset
+        from the body origin, tilt; scan.DEFAULT_CAMERA describes the real robot's design), at the standing pose with
+        the neck straight. The ESP32 mount in the scenario is a few mm/cm/tenths of a degree off that; with a fixed
+        height and tilt in the marker fit that error (3.8 px at 1.4 m) makes both planar-ambiguity poses fit equally
+        badly, and the wrong one can win."""
+        from bittle_platform.scan import DEFAULT_CAMERA
+        mount = self.session.sensors.sensors[self.camera_sensor].mount
+        for _ in range(iterations):
+            with self.session.lock:
+                position, forward, _, _ = mount.axes()
+                body = self.session.robot.body_state(self.session.world.height_at)
+                heading = math.radians(body['heading'])
+                ground = self.session.world.height_at(position[0], position[1])
+            ahead = (position[0] - body['position'][0]) * math.cos(heading) + (position[1] - body['position'][1]) * math.sin(heading)
+            yaw_error = wrap180(math.degrees(math.atan2(forward[1], forward[0])) - body['heading'])
+            pitch_down = -math.degrees(math.asin(max(-1., min(1., forward[2]))))
+            mount.position[0] += DEFAULT_CAMERA['forward'] - ahead
+            mount.position[2] += DEFAULT_CAMERA['height'] - (position[2] - ground)
+            roll, pitch, yaw = mount.rotation_deg
+            mount.rotation_deg = [roll, pitch + DEFAULT_CAMERA['tilt'] - pitch_down, yaw - yaw_error]
+            mount.local = p.getQuaternionFromEuler([math.radians(v) for v in mount.rotation_deg])
 
     def close(self):
         self.session.close()
@@ -224,13 +249,38 @@ class SimBridge:
                     servo[number] = int(round(degrees * m.get('sign', 1) + float(m.get('offset', 0))))
         return '=\r\n' + '\t'.join(map(str, range(16))) + '\t\r\n' + ',\t'.join(map(str, servo)) + ',\t\r\n'
 
+    def camera_pose(self):
+        """Exact pose of the head camera in the world (sim = map frame): x, y, z (m), yaw (deg, ccw from +x, the view
+        direction), pitch (deg, positive = looking down), hfov, image size. From the sim's sensor mount."""
+        with self.session.lock:
+            mount = self.session.sensors.sensors[self.camera_sensor].mount
+            position, forward, _, _ = mount.axes()
+            body = self.session.robot.body_state(self.session.world.height_at)
+            body_xy = body['position'][:2]
+        yaw = math.degrees(math.atan2(forward[1], forward[0]))
+        pitch = -math.degrees(math.asin(max(-1., min(1., forward[2]))))
+        return {'x': round(position[0], 4), 'y': round(position[1], 4), 'z': round(position[2], 4),
+                'yaw': round(yaw, 3), 'pitch': round(pitch, 3), 'hfov': self.hfov,
+                'width': self.width, 'height': self.height,
+                'forward_of_body_m': round(math.hypot(position[0] - body_xy[0], position[1] - body_xy[1]), 4)}
+
+    def teleport(self, x, y, heading):
+        """SIM ONLY: stand the (stopped, upright, neck straight) robot at a map-frame pose. The IMU yaw follows the new
+        heading (yaw0 is kept), so teleporting is a test tool, not something a real robot can do."""
+        with self.session.lock:
+            self.session.robot.place([float(x), float(y)], float(heading), self.session.world.height_at)
+            self.session.sensors.refresh(self.session.time)
+        return self.status()
+
     def status(self):
+        camera_pose = self.camera_pose()
         with self.session.lock:
             body = self.session.robot.body_state(self.session.world.height_at)
             map_pose = {'x': round(body['position'][0], 3), 'y': round(body['position'][1], 3),
                         'heading': round(wrap180(body['heading']), 1)} if self.world_map is not None else None
             return {'scenario': self.session.scenario['name'], 'time': round(self.session.time, 2),
                     'map': self.world_map['name'] if self.world_map is not None else None, 'map_pose': map_pose,
+                    'camera_pose': camera_pose,
                     'calibration': self.calibration,
                     'running': self.session.running, 'camera': {'width': self.width, 'height': self.height,
                                                                 'hfov': self.hfov},
@@ -301,7 +351,7 @@ class Link:
 # Robot endpoint
 
 def create_app(bridge, origins=DEFAULT_ORIGINS, allowed_hosts=('127.0.0.1', 'localhost', '[::1]')):
-    from fastapi import FastAPI, HTTPException, WebSocket
+    from fastapi import FastAPI, HTTPException, Request, WebSocket
     from fastapi.concurrency import run_in_threadpool
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import HTMLResponse, Response
@@ -333,6 +383,21 @@ def create_app(bridge, origins=DEFAULT_ORIGINS, allowed_hosts=('127.0.0.1', 'loc
     def reset():
         bridge.reset()
         return bridge.status()
+
+    @app.post('/teleport')
+    async def teleport(request: Request):
+        """SIM ONLY test tool: {x, y, heading} in the map frame. Same Origin/Host protection as the WebSocket."""
+        origin = request.headers.get('origin')
+        if origin is not None and origin not in origins:
+            raise HTTPException(403, 'origin not allowed')
+        try:
+            body = await request.json()
+            pose = [float(body[k]) for k in ('x', 'y', 'heading')]
+            if not all(math.isfinite(v) for v in pose):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(400, 'body must be {"x": m, "y": m, "heading": degrees}')
+        return await run_in_threadpool(bridge.teleport, *pose)
 
     @app.get('/snapshot.jpg')
     def snapshot():

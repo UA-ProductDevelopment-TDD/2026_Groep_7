@@ -1,8 +1,8 @@
-﻿"""Standaard hok: build the Bittle Platform map from the sketch, and check / choose the ArUco marker placement.
+"""Standaard hok: build the Bittle Platform map from the sketch, and check / choose the ArUco marker placement.
 
     python dev-tools/marker_coverage.py --build-map              write platform-data/maps/standaard-hok.json
     python dev-tools/marker_coverage.py --coverage [--map FILE]  coverage report for the markers in the map
-    python dev-tools/marker_coverage.py --choose [--max-k 10]    search the smallest marker set that meets the goals
+    python dev-tools/marker_coverage.py --choose [--max-k 10]    search the smallest marker set that meets the goals\n    python dev-tools/marker_coverage.py --print-markers          printable markers with code, label and place (PNG + A4 PDF)
 
 Everything is a geometric estimate (2D, no lens model, no lighting); it was not tested on a real Bittle.
 Change ROBOT_LENGTH_M (or the sketch pixels below) and run --build-map again to regenerate the whole map.
@@ -44,6 +44,7 @@ MAX_VIEW_DEG = 60.0
 MIN_PX = 15.0                           # detector minimum is 12 px; 15 gives margin
 ROBOT_RADIUS_M = 0.12
 GRID_M = 0.05
+PATROL_M = 0.30                         # patrol loop round the house: this far from the house walls
 HEADING_STEP = 15
 FOCAL_PX = IMG_W / 2 / math.tan(math.radians(HFOV_DEG / 2))
 
@@ -51,21 +52,28 @@ MARKER_SIZE_M = 0.10
 MARKER_HEIGHT_M = 0.10                  # ASSUMPTION: same as the camera height
 MIN_SEP_M = 0.20                        # ASSUMPTION: markers closer together than this count as one (poor baseline, and the printed borders must not touch)
 
-# Chosen marker set (output of --choose; see docs/standaard-hok.md). id, x, y, yaw, label
-CHOSEN = [
-    # (marker 0, the dock marker, is added by build_map)
-    (1, 0.00, 0.60, 0, 'Hek west, zuidelijk'),
-    (2, 0.00, 0.80, 0, 'Hek west, noordelijk'),
-    (3, 0.73, 0.73, 180, 'Hok west, zuidelijk'),
-    (4, 0.73, 0.93, 180, 'Hok west, noordelijk'),
-    (5, 1.40, 1.53, -90, 'Hek noord, midden'),
-    (6, 1.40, 0.00, 90, 'Hek zuid, links'),
-    (7, 1.60, 0.00, 90, 'Hek zuid, rechts'),
-    (8, 2.78, 0.50, 180, 'Hek oost, boven dock'),
-    (9, 2.78, 0.90, 180, 'Hek oost, midden'),
-    (10, 2.78, 1.10, 180, 'Hek oost, noordelijk'),
+# Chosen marker set (redesign, see docs/standaard-hok.md): code, id, x, y, yaw, size_m, label text.
+# Every marker has a purpose; the label in the map is "<code> · <text>". Marker A (id 0, the dock marker) is added by
+# build_map: it sits on the east fence behind the dock. House corner markers sit ~8 cm from the corner edge, flat on one wall.
+HOUSE = (0.73, 0.53, 1.72, 1.17)        # x0, y0, x1, y1 of the house (checked against geometry() in build_map)
+MARKERS = [
+    ('B', 1, 2.78, 0.52, 180, 0.10, 'Dock hulp, oostrand'),
+    ('C', 2, 0.78, 0.53, -90, 0.08, 'Hok hoek ZW zuidmuur, deur westkant'),
+    ('D', 3, 1.20, 0.53, -90, 0.10, 'Deur oostkant, zuidmuur'),
+    ('E', 4, 0.73, 0.61, 180, 0.10, 'Hok hoek ZW westmuur'),
+    ('F', 5, 0.73, 1.09, 180, 0.10, 'Hok hoek NW westmuur'),
+    ('G', 6, 1.72, 0.61, 0, 0.10, 'Hok hoek ZO oostmuur'),
+    ('H', 7, 1.72, 1.09, 0, 0.10, 'Hok hoek NO oostmuur'),
+    ('I', 8, 0.00, 0.40, 0, 0.10, 'Hek west, zuid'),
+    ('J', 9, 0.00, 0.80, 0, 0.10, 'Hek west, midden'),
+    ('K', 10, 0.00, 1.15, 0, 0.10, 'Hek west, noord'),
+    ('L', 11, 1.00, 0.00, 90, 0.10, 'Hek zuid, west'),
+    ('M', 12, 1.30, 0.00, 90, 0.10, 'Hek zuid, oost'),
+    ('N', 13, 2.78, 1.00, 180, 0.10, 'Hek oost, zuid'),
+    ('O', 14, 2.78, 1.30, 180, 0.10, 'Hek oost, noord'),
+    ('P', 15, 1.40, 1.53, -90, 0.10, 'Hek noord, midden'),
 ]
-
+DOCK_CODE, DOCK_TEXT = 'A', 'Dock'
 
 def cm(v):
     return round(v + 0.0, 2)
@@ -123,9 +131,10 @@ def build_map():
              f"(de robot loopt het dock in). Aanloop = ({g['approach'][0]}, {g['approach'][1]}), {APPROACH_M} m voor de "
              f"dockpositie, kijkrichting 0. Deur: opening in de zuidmuur van het hok. Markers: zie docs/standaard-hok.md. "
              f"Gegenereerd met dev-tools/marker_coverage.py --build-map.")
-    dock_marker = (0, W, g['dock'][1], 180, 'Hek oost, achter dock')    # id 0 = dock, on the fence behind the dock
-    markers = [{'id': i, 'x': x, 'y': y, 'yaw': yaw, 'size_m': MARKER_SIZE_M, 'height_m': MARKER_HEIGHT_M, 'label': label}
-               for i, x, y, yaw, label in [dock_marker] + CHOSEN]
+    assert tuple(g['house']) == HOUSE, f"HOUSE {HOUSE} does not match the house from the sketch {g['house']}"
+    dock_marker = (DOCK_CODE, 0, W, g['dock'][1], 180, MARKER_SIZE_M, DOCK_TEXT)    # id 0 = dock, on the fence behind the dock
+    markers = [{'id': i, 'x': x, 'y': y, 'yaw': yaw, 'size_m': size, 'height_m': MARKER_HEIGHT_M, 'label': f'{code} · {label}'}
+               for code, i, x, y, yaw, size, label in [dock_marker] + MARKERS]
     return {'format': 'bittle-map', 'version': 1, 'name': 'standaard-hok', 'notes': notes[:1000],
             'size': [3.0, 2.0], 'items': items, 'markers': markers,
             'robot': {'x': g['robot'][0], 'y': g['robot'][1], 'heading': 90}}
@@ -140,6 +149,7 @@ class World:
         self.dock_box = None
         self.dock_pose = None
         self.start = None
+        self.posts = []
         for item in data['items']:
             if item['kind'] == 'fence':
                 xs = [p[0] for p in item['points']]
@@ -150,6 +160,9 @@ class World:
                               item['x'] + item['w'] / 2, item['y'] + item['h'] / 2)
             elif item['kind'] == 'dock':
                 self.dock_pose = (item['x'], item['y'], item.get('heading', 0))
+            elif item['kind'] == 'obstacle':       # e.g. a door post: blocks the view and the robot
+                self.posts.append((item['x'] - item['w'] / 2, item['y'] - item['h'] / 2,
+                                   item['x'] + item['w'] / 2, item['y'] + item['h'] / 2))
         g = geometry()
         self.dock_box = g['dock_box']
         self.door = g['door']
@@ -162,7 +175,7 @@ class World:
         ys = np.arange(ROBOT_RADIUS_M, self.H - ROBOT_RADIUS_M + 1e-9, GRID_M)
         pts = np.array([(x, y) for x in xs for y in ys])
         keep = np.ones(len(pts), bool)
-        for x0, y0, x1, y1 in (self.house, self.dock_box):
+        for x0, y0, x1, y1 in [self.house, self.dock_box] + self.posts:
             r = ROBOT_RADIUS_M
             inside = (pts[:, 0] > x0 - r) & (pts[:, 0] < x1 + r) & (pts[:, 1] > y0 - r) & (pts[:, 1] < y1 + r)
             keep &= ~inside
@@ -173,6 +186,23 @@ class World:
         b = np.array(self.approach)
         n = max(2, int(np.ceil(np.linalg.norm(b - a) / GRID_M)) + 1)
         return np.array([a + (b - a) * t for t in np.linspace(0, 1, n)])
+
+    def loop(self):
+        """Patrol loop round the house, counter-clockwise (east along the south side), PATROL_M from the house walls
+        (kept ROBOT_RADIUS_M + 1 cm from the fence where the corridor is narrower).
+        Returns (points (N,2), heading in degrees of the walking direction (N,))."""
+        hx0, hy0, hx1, hy1 = self.house
+        x0, x1 = max(hx0 - PATROL_M, ROBOT_RADIUS_M + .01), min(hx1 + PATROL_M, self.W - ROBOT_RADIUS_M - .01)
+        y0, y1 = max(hy0 - PATROL_M, ROBOT_RADIUS_M + .01), min(hy1 + PATROL_M, self.H - ROBOT_RADIUS_M - .01)
+        pts, head = [], []
+        for (ax, ay), (bx, by), h in (((x0, y0), (x1, y0), 0), ((x1, y0), (x1, y1), 90),
+                                     ((x1, y1), (x0, y1), 180), ((x0, y1), (x0, y0), 270)):
+            n = int(round(math.hypot(bx - ax, by - ay) / GRID_M))
+            for i in range(n):
+                t = i / n
+                pts.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+                head.append(h)
+        return np.array(pts), np.array(head)
 
 
 HEADINGS = np.radians(np.arange(0, 360, HEADING_STEP))
@@ -207,7 +237,8 @@ def sees(world, points, marker):
     cos_view = (-(d[:, 0] * math.cos(yaw) + d[:, 1] * math.sin(yaw))) / dist
     ok = (dist <= MAX_DIST_M) & (cos_view > math.cos(math.radians(MAX_VIEW_DEG)))
     ok &= FOCAL_PX * size * np.maximum(cos_view, 0) / dist >= MIN_PX
-    ok &= ~blocked(points, (mx, my), world.house)
+    for rect in [world.house] + world.posts:
+        ok &= ~blocked(points, (mx, my), rect)
     bearing = np.arctan2(d[:, 1], d[:, 0])
     rel = (bearing[:, None] - HEADINGS[None, :] + math.pi) % (2 * math.pi) - math.pi
     return ok[:, None] & (np.abs(rel) <= math.radians(HFOV_DEG / 2))
@@ -242,7 +273,19 @@ def report(world, markers, label=''):
     a = np.array([world.approach], float)
     dock_view = {m['id'] for m in markers if sees(world, a, m)[0, 0]}
     dock_marker = [m['id'] for m in markers if m['id'] == 0]
-    res = {'markers': len(markers), 'positions': len(grid),
+    lp, lh = world.loop()
+    cl = counts_for(world, lp, markers)
+    loop_rot = cl.max(1)
+    loop_ahead = cl[np.arange(len(lp)), (lh // HEADING_STEP) % len(HEADINGS)]
+    # the same loop walked clockwise: looking straight ahead = the opposite heading
+    loop_ahead_cw = cl[np.arange(len(lp)), ((lh + 180) // HEADING_STEP) % len(HEADINGS)]
+    res = {'loop_n': len(lp), 'loop_rot_ge1': 100 * float((loop_rot >= 1).mean()),
+           'loop_rot_ge2': 100 * float((loop_rot >= 2).mean()),
+           'loop_ahead_ge1': 100 * float((loop_ahead >= 1).mean()), 'loop_ahead_ge2': 100 * float((loop_ahead >= 2).mean()),
+           'loop_ahead_cw_ge1': 100 * float((loop_ahead_cw >= 1).mean()),
+           'loop_ahead_cw_ge2': 100 * float((loop_ahead_cw >= 2).mean()),
+           'loop_worst': [tuple(np.round(p, 2)) for p in lp[loop_rot < 2][:6]],
+           'markers': len(markers), 'positions': len(grid),
            'pct_ge2': 100 * float((cg >= 2).mean()), 'pct_ge1': 100 * float((cg >= 1).mean()),
            'route_ge2': 100 * float((cr >= 2).mean()), 'route_ge1': 100 * float((cr >= 1).mean()),
            'route_walk_ge1': 100 * float((walk >= 1).mean()), 'route_walk_ge2': 100 * float((walk >= 2).mean()),
@@ -259,6 +302,12 @@ def print_report(world, res, label=''):
     print(f"  route start->approach (rotate): >=1 {res['route_ge1']:.0f}%  >=2 {res['route_ge2']:.0f}%;"
           f" walking east without rotating: >=1 {res['route_walk_ge1']:.0f}%  >=2 {res['route_walk_ge2']:.0f}%")
     print(f"  approach point facing the dock sees ids {res['dock_seen']}")
+    print(f"  patrol loop ({res['loop_n']} points, {PATROL_M} m from the house, counter-clockwise): rotate >=1 "
+          f"{res['loop_rot_ge1']:.0f}%  >=2 {res['loop_rot_ge2']:.0f}%; looking straight ahead: >=1 "
+          f"{res['loop_ahead_ge1']:.0f}%  >=2 {res['loop_ahead_ge2']:.0f}%; clockwise ahead: >=1 "
+          f"{res['loop_ahead_cw_ge1']:.0f}%  >=2 {res['loop_ahead_cw_ge2']:.0f}%")
+    if res['loop_worst']:
+        print(f"  loop points with <2 by rotating: {res['loop_worst']}")
     lowest, spots, n = res['worst']
     print(f"  worst: {n} position(s) see at most {lowest} marker(s), e.g. {spots}")
     grid, best = res['grid'], res['best']
@@ -371,11 +420,61 @@ def choose(world, max_k, seed=1, min_k=1, restarts=40):
     return None, results
 
 
+# ---------------------------------------------------------------- printable markers with code and place
+
+def print_markers(data, out_dir):
+    """One PNG per marker plus markers-a4.pdf, each tile with the code, label, id, position and facing under the marker.
+    Uses the tile of make_markers.py (marker plus white border) and replaces its text strip."""
+    import make_markers as mm
+    from PIL import Image, ImageDraw
+    out_dir.mkdir(parents=True, exist_ok=True)
+    names = {0: 'oost', 90: 'noord', 180: 'west', -90: 'zuid'}
+    tiles = []
+    for m in sorted(data['markers'], key=lambda m: m['id']):
+        base = mm.marker_tile(m['id'], m['size_m'] * 100)
+        base = base.crop((0, 0, base.width, base.height - 80 - 30))     # drop the standard text strip (its text hangs 30 px above it)
+        strip = 150
+        tile = Image.new('RGB', (max(base.width, 900), base.height + strip), 'white')
+        tile.paste(base, ((tile.width - base.width) // 2, 0))
+        draw = ImageDraw.Draw(tile)
+        yaw = int(round(m['yaw']))
+        facing = names.get(((yaw + 180) % 360) - 180, f'{yaw} graden')
+        lines = [(m['label'], 44), (f"id {m['id']}  -  {m['size_m'] * 100:g} cm  -  hoogte {m['height_m'] * 100:g} cm  -  kijkt naar {facing}", 28),
+                 (f"x {m['x'] * 100:g} cm, y {m['y'] * 100:g} cm vanaf de zuidwesthoek van het hek", 28)]
+        y = base.height + 8
+        for text, size in lines:
+            f = mm.font(size)
+            while draw.textlength(text, f) > tile.width - 20 and size > 12:
+                size -= 2
+                f = mm.font(size)
+            draw.text((tile.width // 2, y + size // 2), text, fill='black', font=f, anchor='mm')
+            y += size + 12
+        code = m['label'].split(' ')[0]
+        tile.save(out_dir / f"marker-{m['id']:02d}.png", dpi=(mm.DPI, mm.DPI))
+        tiles.append(tile)
+    page_w, page_h = (round(v / 25.4 * mm.DPI) for v in mm.A4_MM)
+    gap = mm.px(.5)
+    pages, page, x, y, row = [], None, gap, gap, 0
+    for tile in tiles:
+        if page is not None and x + tile.width > page_w - gap:
+            x, y, row = gap, y + row + gap, 0
+        if page is None or y + tile.height > page_h - gap:
+            page = Image.new('RGB', (page_w, page_h), 'white')
+            pages.append(page)
+            x, y, row = gap, gap, 0
+        page.paste(tile, (x, y))
+        x += tile.width + gap
+        row = max(row, tile.height)
+    pages[0].save(out_dir / 'markers-a4.pdf', 'PDF', resolution=mm.DPI, save_all=True, append_images=pages[1:])
+    print(f'{len(tiles)} markers in {out_dir} (PNG per id and markers-a4.pdf, {len(pages)} page(s)); print at 100%.')
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--build-map', action='store_true')
     ap.add_argument('--coverage', action='store_true')
     ap.add_argument('--choose', action='store_true')
+    ap.add_argument('--print-markers', action='store_true', help='make the printable markers (PNG + A4 PDF) with code and place')
+    ap.add_argument('--out', type=Path, default=ROOT / 'platform-data' / 'markers' / 'standaard-hok')
     ap.add_argument('--map', type=Path, default=MAP_FILE)
     ap.add_argument('--max-k', type=int, default=10)
     ap.add_argument('--min-k', type=int, default=1)
@@ -400,7 +499,9 @@ def main():
         world = World(data)
         picked, _ = choose(world, args.max_k, args.seed, args.min_k, args.restarts)
         print('picked:' if picked else 'no set found', json.dumps(picked) if picked else '')
-    if not (args.build_map or args.coverage or args.choose):
+    if args.print_markers:
+        print_markers(json.loads(args.map.read_text(encoding='utf-8')), args.out)
+    if not (args.build_map or args.coverage or args.choose or args.print_markers):
         ap.print_help()
 
 
