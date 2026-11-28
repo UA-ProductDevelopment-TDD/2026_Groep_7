@@ -288,6 +288,36 @@ def camera_stream():
                              headers={'Cache-Control': 'no-store'})
 
 
+# ArUco markers: where is the robot, from the markers in the camera picture
+
+def _locate(jpeg, map_name, neck):
+    from bittle_platform import markers
+    known = []
+    if map_name:
+        known = store.maps.get(map_name)['markers']  # unknown map: 404
+    result = markers.locate(jpeg, known, store.settings()['camera'], float(neck))
+    return {**result, 'map': map_name or None, 'known_ids': [m['id'] for m in known]}
+
+
+@app.get('/api/markers/detect')
+def markers_detect(map: str = '', neck: float = 0.):
+    """Markers in the newest camera frame, and the robot's pose on map `map` (x, y metres, heading degrees) when that
+    map lists the markers seen. neck: the neck angle in degrees (0 if unknown)."""
+    jpeg, number = camera.latest()
+    if jpeg is None:
+        raise KeyError('nog geen camerabeeld')
+    return {**_locate(jpeg, map, neck), 'frame': number}
+
+
+@app.post('/api/markers/detect-image')
+async def markers_detect_image(request: Request, map: str = '', neck: float = 0.):
+    """The same on an uploaded picture (the JPEG or PNG bytes as the body), for tests and simulated pictures."""
+    data = await request.body()
+    if not data or len(data) > 8 * 1024 * 1024:
+        raise ValueError('De afbeelding mag hoogstens 8 MB zijn')
+    return _locate(data, map, neck)
+
+
 app.mount('/web', StaticFiles(directory=ROOT / 'web'), name='web')
 app.mount('/assets', StaticFiles(directory=ASSETS), name='assets')
 app.mount('/vendor', StaticFiles(directory=ROOT / 'node_modules/three'), name='vendor')

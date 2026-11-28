@@ -113,6 +113,33 @@ def _point(value, where):
     return [round(number(v, where, -500, 500), 4) for v in value]
 
 
+def validate_markers(raw):
+    """ArUco markers (DICT_4X4_50) at known places: [{id 0-49, x, y (m), yaw (degrees: where the face looks), size_m
+    (black square), height_m (centre above the floor), label}]. A map without them has an empty list."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > 50:
+        raise ValueError('markers moet een lijst van hoogstens 50 markeringen zijn')
+    result, seen = [], set()
+    for i, item in enumerate(raw):
+        where = f'markering {i + 1}'
+        if not isinstance(item, dict):
+            raise ValueError(f'{where} moet een object zijn')
+        marker = item.get('id')
+        if isinstance(marker, bool) or not isinstance(marker, int) or not 0 <= marker <= 49:
+            raise ValueError(f'{where}: id moet een geheel getal van 0 tot 49 zijn')
+        if marker in seen:
+            raise ValueError(f'{where}: id {marker} komt twee keer voor')
+        seen.add(marker)
+        result.append({'id': marker, 'x': round(number(item.get('x'), f'{where} x', -500, 500), 4),
+                       'y': round(number(item.get('y'), f'{where} y', -500, 500), 4),
+                       'yaw': round(number(item.get('yaw', 0), f'{where} yaw', -360, 360), 2),
+                       'size_m': round(number(item.get('size_m', .1), f'{where} size_m', .02, 1), 4),
+                       'height_m': round(number(item.get('height_m', .1), f'{where} height_m', 0, 3), 4),
+                       'label': text(item.get('label'), f'{where} label')})
+    return result
+
+
 def validate_map(raw, name):
     """A top-view map in metres: x to the right, y up (north). Items are walls, fences, buildings, the dock, markers."""
     if not isinstance(raw, dict):
@@ -149,6 +176,7 @@ def validate_map(raw, name):
         if 'points' not in clean and not ('x' in clean and 'y' in clean):
             raise ValueError(f'{where} heeft punten of x en y nodig')
         result['items'].append(clean)
+    result['markers'] = validate_markers(raw.get('markers'))
     robot = raw.get('robot')
     if robot is not None:
         if not isinstance(robot, dict):

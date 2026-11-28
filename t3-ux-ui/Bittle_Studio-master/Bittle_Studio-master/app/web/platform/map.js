@@ -10,7 +10,8 @@ const BG_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/;
 
 const NAMES = { wall: 'Muur', fence: 'Omheining', coop: 'Hok', house: 'Huisje', obstacle: 'Obstakel', zone: 'Zone',
-  dock: 'Dock', marker: 'Marker', label: 'Tekst', robot: 'Robot' };
+  dock: 'Dock', marker: 'Marker', label: 'Tekst', robot: 'Robot', ref: 'ArUco-marker' };
+const MAX_REFS = 50;               // ArUco reference markers (map.markers), selected as 'ref:<id>'
 const RECTS = new Set(['coop', 'house', 'obstacle', 'zone']);
 const HEADINGS = new Set(['dock', 'marker', 'robot']);
 const DEFAULT_SIZE = { coop: [1.2, 0.8], house: [1, 1], obstacle: [0.3, 0.3], zone: [1, 1] };
@@ -19,7 +20,7 @@ const TOOLS = [
   ['select', 'Selecteren', '↖', 'v'], ['wall', 'Muur', '▬', 'w'], ['fence', 'Omheining', '┅', 'f'],
   ['coop', 'Hok', '▭', 'c'], ['house', 'Huisje', '⌂', 'h'], ['obstacle', 'Obstakel', '■', 'o'],
   ['zone', 'Zone', '▨', 'z'], ['dock', 'Dock', '◎', 'd'], ['marker', 'Marker', '▣', 'm'],
-  ['label', 'Tekst', 'T', 't'], ['robot', 'Robot', '▲', 'r'],
+  ['label', 'Tekst', 'T', 't'], ['robot', 'Robot', '▲', 'r'], ['ref', 'ArUco', '◩', 'a'],
 ];
 
 const COLORS = {
@@ -49,7 +50,7 @@ function el(tag, props = {}, ...kids) {
 }
 
 function emptyMap() {
-  return { format: 'bittle-map', version: 1, name: '', notes: '', size: [10, 10], items: [], robot: null, background: null };
+  return { format: 'bittle-map', version: 1, name: '', notes: '', size: [10, 10], items: [], robot: null, background: null, markers: [] };
 }
 
 // Make a loaded document safe to use in the editor (the server already validated it, this is belt and braces).
@@ -62,6 +63,11 @@ function normalize(data) {
   m.items = Array.isArray(data.items) ? data.items.filter(i => i && typeof i === 'object') : [];
   m.robot = data.robot && typeof data.robot === 'object'
     ? { x: Number(data.robot.x) || 0, y: Number(data.robot.y) || 0, heading: Number(data.robot.heading) || 0 } : null;
+  if (Array.isArray(data.markers)) {
+    m.markers = data.markers.filter(k => k && typeof k === 'object' && Number.isInteger(k.id)).map(k => ({
+      id: k.id, x: Number(k.x) || 0, y: Number(k.y) || 0, yaw: Number(k.yaw) || 0,
+      size_m: Number(k.size_m) || 0.1, height_m: Number.isFinite(Number(k.height_m)) ? Number(k.height_m) : 0.1, label: String(k.label || '') }));
+  }
   const b = data.background;
   if (b && typeof b === 'object' && b.file) {
     m.background = { file: String(b.file), scale: Number(b.scale) || 0.01,
@@ -172,8 +178,12 @@ export function createMap(root, options = {}) {
   };
 
   // ---- selection helpers
-  const selObj = () => sel === 'robot' ? map.robot : (map.items.find(i => i.id === sel) || null);
-  const selKind = () => { const o = selObj(); return !o ? null : (sel === 'robot' ? 'robot' : o.kind); };
+  const isRef = id => typeof id === 'string' && id.startsWith('ref:');
+  const selObj = () => sel === 'robot' ? map.robot
+    : isRef(sel) ? ((map.markers || []).find(k => `ref:${k.id}` === sel) || null)
+      : (map.items.find(i => i.id === sel) || null);
+  const selKind = () => { const o = selObj(); return !o ? null : (sel === 'robot' ? 'robot' : isRef(sel) ? 'ref' : o.kind); };
+  const headKey = o => selKind() === 'ref' ? 'yaw' : 'heading';
 
   // ---- change tracking
   function updateDirtyUI() {
@@ -416,6 +426,7 @@ export function createMap(root, options = {}) {
     else if (tool === 'wall' || tool === 'fence') text = 'Klik om punten te zetten. Dubbelklik of Enter maakt af, Esc stopt. Klik op het eerste punt om te sluiten.';
     else if (RECTS.has(tool)) text = 'Sleep een rechthoek, of klik voor een standaardmaat.';
     else if (tool === 'dock' || tool === 'marker' || tool === 'robot') text = 'Klik om te plaatsen; sleep om de kijkrichting in te stellen.';
+    else if (tool === 'ref') text = 'ArUco-marker (DICT_4X4_50) voor "Waar ben ik?": klik waar hij hangt en sleep naar de kant waar de bedrukte kant naartoe kijkt. Daarna vraagt de kaart nummer, grootte en hoogte.';
     else if (tool === 'label') text = 'Klik waar de tekst moet komen en typ hem in het formulier.';
     else if (tool === 'calibrate') text = calib && calib.length === 1 ? 'Klik nu het tweede punt.' : 'Klik twee punten op de afbeelding waarvan je de afstand kent.';
     else if (tool === 'bgmove') text = 'Sleep om de achtergrondafbeelding te verplaatsen.';
@@ -441,6 +452,39 @@ export function createMap(root, options = {}) {
     edit(() => { map.items.push(item); });
     select_(item.id);
   }
+  // An ArUco reference marker: asks the number (free, 0-49), the size of the black square and the height of its centre.
+  function askNumber(question, fallback, lo, hi, whole) {
+    for (;;) {
+      const answer = window.prompt(question, String(fallback));
+      if (answer === null) return null;
+      const v = parseFloat(answer.replace(',', '.'));
+      if (Number.isFinite(v) && v >= lo && v <= hi && (!whole || Number.isInteger(v))) return v;
+      notify(`Vul een ${whole ? 'geheel getal' : 'getal'} in van ${lo} tot ${hi}`, true);
+    }
+  }
+  function placeRef(pos, yaw) {
+    const used = new Set((map.markers || []).map(k => k.id));
+    let free = 0;
+    while (used.has(free) && free < 49) free++;
+    if (used.size >= MAX_REFS) { notify(`Een kaart heeft hoogstens ${MAX_REFS} ArUco-markers`, true); return; }
+    let id;
+    for (;;) {
+      id = askNumber('Nummer van de ArUco-marker (0 tot 49, DICT_4X4_50):', free, 0, 49, true);
+      if (id === null) return;
+      if (!used.has(id)) break;
+      notify(`Marker ${id} staat al op de kaart`, true);
+    }
+    const size = askNumber('Zijde van het zwarte vierkant in meter (standaard 0,10):', 0.1, 0.02, 1);
+    if (size === null) return;
+    const height = askNumber('Hoogte van het midden boven de vloer in meter (standaard 0,10):', 0.1, 0, 3);
+    if (height === null) return;
+    edit(() => {
+      if (!Array.isArray(map.markers)) map.markers = [];
+      map.markers.push({ id, x: pos.x, y: pos.y, yaw, size_m: r4(size), height_m: r4(height), label: '' });
+    });
+    select_(`ref:${id}`);
+  }
+
   function select_(id) {
     sel = id;
     renderItemForm();
@@ -451,6 +495,7 @@ export function createMap(root, options = {}) {
     const id = sel;
     edit(() => {
       if (id === 'robot') map.robot = null;
+      else if (isRef(id)) map.markers = (map.markers || []).filter(k => `ref:${k.id}` !== id);
       else map.items = map.items.filter(i => i.id !== id);
     });
     select_(null);
@@ -503,6 +548,9 @@ export function createMap(root, options = {}) {
   function hitTest(p, ps) {
     const tol = 8 / view.s;
     if (map.robot && Math.hypot(p.x - map.robot.x, p.y - map.robot.y) <= Math.max(0.2, tol)) return 'robot';
+    for (const k of (map.markers || []).slice().reverse()) {
+      if (Math.hypot(p.x - k.x, p.y - k.y) <= Math.max(tol, (k.size_m || 0.1) / 2 + 0.03)) return `ref:${k.id}`;
+    }
     const order = map.items.slice().reverse();
     for (let pass = 0; pass < 2; pass++) {       // zones last: they are big and often cover other things
       for (const it of order) {
@@ -526,8 +574,8 @@ export function createMap(root, options = {}) {
       const r = toWorld(o, 0, o.h / 2 + 24 / view.s);
       hs.push({ t: 'rotate', x: r.x, y: r.y });
     }
-    if (HEADINGS.has(kind)) {
-      const h = rad(o.heading || 0), d = 40 / view.s;
+    if (HEADINGS.has(kind) || kind === 'ref') {
+      const h = rad(o[headKey(o)] || 0), d = 40 / view.s;
       hs.push({ t: 'heading', x: o.x + Math.cos(h) * d, y: o.y + Math.sin(h) * d });
     }
     return hs;
@@ -600,7 +648,7 @@ export function createMap(root, options = {}) {
       requestDraw();
     } else if (RECTS.has(tool)) {
       drag = { ...base, type: 'rect', kind: tool, a: p, b: p };
-    } else if (tool === 'dock' || tool === 'marker' || tool === 'robot') {
+    } else if (tool === 'dock' || tool === 'marker' || tool === 'robot' || tool === 'ref') {
       drag = { ...base, type: 'place', kind: tool, pos: p, heading: 0 };
     } else if (tool === 'label') {
       addItem({ id: nextId('label'), kind: 'label', label: 'Tekst', x: p.x, y: p.y });
@@ -669,7 +717,7 @@ export function createMap(root, options = {}) {
         } else if (h.t === 'rotate') {
           o.angle = normAngle(snapAng(deg(Math.atan2(ps.y - o.y, ps.x - o.x)) - 90, snapOn));
         } else if (h.t === 'heading') {
-          o.heading = normAngle(snapAng(deg(Math.atan2(ps.y - o.y, ps.x - o.x)), snapOn));
+          o[headKey(o)] = normAngle(snapAng(deg(Math.atan2(ps.y - o.y, ps.x - o.x)), snapOn));
         }
         liveChange();
         break;
@@ -718,7 +766,10 @@ export function createMap(root, options = {}) {
       }
       case 'place': {
         const pose = { x: d.pos.x, y: d.pos.y, heading: d.heading };
-        if (d.kind === 'robot') {
+        if (d.kind === 'ref') {
+          placeRef(d.pos, d.heading);
+          setTool('select');
+        } else if (d.kind === 'robot') {
           edit(() => { map.robot = pose; });
           select_('robot');
           setTool('select');
@@ -961,11 +1012,17 @@ export function createMap(root, options = {}) {
       grid.append(numInput({ label: 'Kijkrichting (graden)', step: 5, angle: true, get: key('heading'), set: setKey('heading') }, itemSync));
       grid.append(el('p', { class: 'me-info me-wide', text: '0 = naar rechts (oost), 90 = omhoog (noord), tegen de klok in.' }));
     }
+    if (kind === 'ref') {
+      grid.append(numInput({ label: 'Kijkrichting (graden)', step: 5, min: -360, max: 360, angle: true, get: key('yaw'), set: setKey('yaw') }, itemSync));
+      grid.append(numInput({ label: 'Zijde zwart vierkant (m)', min: 0.02, max: 1, step: 0.01, get: key('size_m'), set: setKey('size_m') }, itemSync),
+        numInput({ label: 'Hoogte midden (m)', min: 0, max: 3, step: 0.05, get: key('height_m'), set: setKey('height_m') }, itemSync));
+      grid.append(el('p', { class: 'me-info me-wide', text: `ArUco-nummer ${o.id} (DICT_4X4_50). Kijkrichting: waar de bedrukte kant naartoe kijkt; 0 = oost, 90 = noord, tegen de klok in.` }));
+    }
     if (kind === 'marker') {
       grid.append(numInput({ label: 'Markernummer', min: 0, max: 999, step: 1, int: true, get: key('marker_id'), set: setKey('marker_id') }, itemSync));
     }
     const row = el('div', { class: 'me-row' });
-    if (kind !== 'robot') {
+    if (kind !== 'robot' && kind !== 'ref') {
       const dup = el('button', { type: 'button', text: 'Dupliceren' });
       dup.addEventListener('click', () => {
         const cur = selObj();
@@ -1144,9 +1201,26 @@ export function createMap(root, options = {}) {
         ctx.strokeStyle = COLORS.select; ctx.lineWidth = 1.5; ctx.strokeRect(px - w / 2 - 4, py - 11, w + 8, 22);
       }
     }
-    if (selected && k !== 'label' && k !== 'dock' && k !== 'marker') {
+    if (selected && k !== 'label' && k !== 'dock' && k !== 'marker') {  // (ArUco markers are drawn by drawRef)
       ctx.beginPath(); ctx.arc(px, py, 10, 0, 7); ctx.strokeStyle = COLORS.select; ctx.lineWidth = 2; ctx.stroke();
     }
+  }
+
+  // ArUco reference marker: black square (true size, at least 14 px) with a white edge, an arrow for where it looks, its number.
+  function drawRef(k, selected) {
+    const size = Math.max(14, (k.size_m || 0.1) * view.s), half = size / 2, px = X(k.x), py = Y(k.y);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-rad(k.yaw || 0));       // local +x = the way the printed face looks
+    ctx.fillStyle = '#05080c'; ctx.fillRect(-half, -half, size, size);
+    ctx.strokeStyle = selected ? COLORS.select : '#57d6c8'; ctx.lineWidth = selected ? 2.5 : 1.5;
+    ctx.strokeRect(-half, -half, size, size);
+    ctx.restore();
+    arrow(k.x, k.y, k.yaw || 0, half + 14, '#57d6c8', 2);
+    ctx.font = `bold ${Math.max(9, Math.min(13, size * 0.5))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.fillText(String(k.id), px, py + 0.5);
+    itemText(k.label, px, py + half + 10);
   }
 
   // Filled triangle of about 0.3 m: tip forward.
@@ -1218,6 +1292,7 @@ export function createMap(root, options = {}) {
     }
     if (drag && drag.type === 'place') {
       if (drag.kind === 'robot') drawRobot({ ...drag.pos, heading: drag.heading }, false, false);
+      else if (drag.kind === 'ref') drawRef({ ...drag.pos, yaw: drag.heading, size_m: 0.1, id: '?' }, true);
       else drawItem({ kind: drag.kind, x: drag.pos.x, y: drag.pos.y, heading: drag.heading, marker_id: drag.kind === 'marker' ? nextMarker() : 0, label: '' }, true);
       arrow(drag.pos.x, drag.pos.y, drag.heading, 44, COLORS.select, 1.5);
     }
@@ -1270,6 +1345,7 @@ export function createMap(root, options = {}) {
 
     drawScans();
     for (const it of map.items) drawItem(it, it.id === sel);
+    for (const k of map.markers || []) drawRef(k, sel === `ref:${k.id}`);
     if (map.robot) drawRobot(map.robot, false, sel === 'robot');
     drawHandles();
     drawDraft();
@@ -1371,6 +1447,14 @@ export function createMap(root, options = {}) {
     requestDraw();
   }
 
+  /** Put the robot on the map at this pose ({x, y, heading}): one undoable step, like the Robot tool. */
+  function setMapRobot(pose) {
+    const x = Number(pose && pose.x), y = Number(pose && pose.y), heading = Number(pose && pose.heading);
+    if (!editable || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    edit(() => { map.robot = { x: clamp(r4(x), -500, 500), y: clamp(r4(y), -500, 500), heading: normAngle(Number.isFinite(heading) ? r4(heading) : 0) }; });
+    return true;
+  }
+
   function setEditable(value) {
     editable = !!value && options.canEdit !== false;
     root.classList.toggle('me-readonly', !editable);
@@ -1400,6 +1484,7 @@ export function createMap(root, options = {}) {
     current: () => clone(map),
     get dirty() { return dirty; },
     setRobotPose,
+    setMapRobot,
     setScans,
     addWalls,
     resize,

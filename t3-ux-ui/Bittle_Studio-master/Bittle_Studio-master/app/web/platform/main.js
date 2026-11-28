@@ -10,6 +10,8 @@ import { initMotors } from './motors.js';
 import { initCamera } from './camera.js';
 import { initScan } from './scan.js';
 import { createEnvironment } from './environment.js';
+import { initRobotStatus } from './robot-status.js';
+import { initMarkers } from './markers.js';
 
 const twin = createTwin($('#twinView'), $('#twinOverlay'));
 const robot = createRobot();
@@ -64,16 +66,22 @@ robot.onPose((pose, mirror) => {
   control.showPose(twin.pose());
 });
 
+// Gyro and battery of the robot
+initRobotStatus($('#statusPanel'), robot.link);
+
 // Connection
-const connectButtons = ['#connectBle', '#connectUsb', '#connectTest'].map(id => $(id));
+const connectButtons = ['#connectBle', '#connectUsb', '#connectTest', '#connectSim'].map(id => $(id));
 async function connect(transport) {
   try {
     await robot.link.connect(transport);
     if (following()) robot.sendPose(twin.pose());
   } catch (error) {
-    if (error.name !== 'NotFoundError') toast(error.message, true);  // NotFoundError: the picker was closed
+    if (error.name === 'NotFoundError') return;  // the picker was closed
+    toast(error.message, true);
+    robot.link.dispatchEvent(new CustomEvent('log', { detail: { kind: 'error', message: `Verbinden via ${transport} lukt niet: ${error.message}` } }));
   }
 }
+$('#connectSim').addEventListener('click', () => connect('sim'));
 $('#connectBle').addEventListener('click', () => connect('ble'));
 $('#connectUsb').addEventListener('click', () => connect('serial'));
 $('#connectTest').addEventListener('click', () => connect('test'));
@@ -82,7 +90,7 @@ robot.link.addEventListener('state', ({ detail }) => {
   for (const button of connectButtons) button.hidden = detail.connected;
   $('#disconnect').hidden = !detail.connected;
   $('#robotDot').className = 'dot' + (detail.connected ? ' on' : '');
-  const via = { ble: 'Bluetooth', serial: 'USB', test: 'test (geen robot)' }[detail.transport] || '';
+  const via = { ble: 'Bluetooth', serial: 'USB', test: 'test (geen robot)', sim: 'simulatie (geen robot)' }[detail.transport] || '';
   $('#robotStatus').textContent = detail.connected ? `Verbonden via ${via}` : (detail.message === 'Connection lost' ? 'Verbinding verbroken' : 'Niet verbonden');
 });
 follow.addEventListener('change', () => { if (following()) robot.sendPose(twin.pose()); });
@@ -137,6 +145,9 @@ initCamera({
     $('#cameraBadge').textContent = live ? `aan · ${status.fps} beelden/s` : { off: 'uit', connecting: 'starten…', 'no-camera': 'geen camera op het bordje', error: 'probleem', streaming: 'starten…' }[status.state] || status.state;
   },
 });
+
+// "Waar ben ik?": ArUco markers in the camera picture give the robot's place on the map.
+initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose()['neck-joint'] });
 
 // Robot model
 async function chooseModel(id) {

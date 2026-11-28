@@ -82,5 +82,13 @@ export function createRobot() {
       if (link.connected) await link.press('#on', 'Live meelezen stoppen');
     },
     get mirroring() { return mirror; },
+    /** Gyro (IMU) and battery of the real robot; the readings arrive as 'imu' and 'battery' events on `link`. */
+    get imu() { return link.lastImu; },
+    get battery() { return link.lastBattery; },
+    readImu: () => link.readImu(),
+    streamImu: on => link.streamImu(on),
+    readBattery: () => link.readBattery(),
+    /** One fresh IMU reading, or null when the robot does not answer within `timeoutMs` (or is not connected). */
+    async freshImu(timeoutMs = 800) { return link.connected ? link.requestImu(timeoutMs) : null; },
   };
 }

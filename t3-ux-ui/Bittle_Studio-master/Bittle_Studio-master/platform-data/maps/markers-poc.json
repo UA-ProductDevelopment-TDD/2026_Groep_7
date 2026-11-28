@@ -1,0 +1,150 @@
+{
+ "format": "bittle-map",
+ "version": 1,
+ "name": "markers-poc",
+ "notes": "Zelfde wereld als het simulatiescenario markers-poc; kaart-oorsprong (0,0) = sim (-4,-4).",
+ "size": [
+  8,
+  8
+ ],
+ "items": [
+  {
+   "id": "run",
+   "kind": "fence",
+   "label": "Kippenren",
+   "points": [
+    [
+     2.5,
+     3
+    ],
+    [
+     5.5,
+     3
+    ],
+    [
+     5.5,
+     5
+    ],
+    [
+     2.5,
+     5
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "house",
+   "kind": "house",
+   "label": "Kippenhok",
+   "x": 3.065,
+   "y": 4.0,
+   "w": 1.0,
+   "h": 0.8
+  },
+  {
+   "id": "dock",
+   "kind": "dock",
+   "label": "Dock",
+   "x": 3.0,
+   "y": 2.25,
+   "heading": -90
+  },
+  {
+   "id": "marker-0",
+   "kind": "marker",
+   "label": "Dock",
+   "x": 3.0,
+   "y": 2.132,
+   "marker_id": 0,
+   "angle": 90
+  },
+  {
+   "id": "marker-1",
+   "kind": "marker",
+   "label": "Zuidhek midden",
+   "x": 4.3,
+   "y": 2.993,
+   "marker_id": 1,
+   "angle": -90
+  },
+  {
+   "id": "marker-2",
+   "kind": "marker",
+   "label": "Zuidhek west",
+   "x": 3.4,
+   "y": 2.993,
+   "marker_id": 2,
+   "angle": -90
+  },
+  {
+   "id": "marker-3",
+   "kind": "marker",
+   "label": "Oosthek",
+   "x": 5.507,
+   "y": 3.7,
+   "marker_id": 3,
+   "angle": 0
+  },
+  {
+   "id": "marker-4",
+   "kind": "marker",
+   "label": "Westhek",
+   "x": 2.493,
+   "y": 4.3,
+   "marker_id": 4,
+   "angle": 180
+  }
+ ],
+ "markers": [
+  {
+   "id": 0,
+   "x": 3.0,
+   "y": 2.132,
+   "yaw": 90,
+   "size_m": 0.05,
+   "height_m": 0.03,
+   "label": "Dock"
+  },
+  {
+   "id": 1,
+   "x": 4.3,
+   "y": 2.993,
+   "yaw": -90,
+   "size_m": 0.12,
+   "height_m": 0.12,
+   "label": "Zuidhek midden"
+  },
+  {
+   "id": 2,
+   "x": 3.4,
+   "y": 2.993,
+   "yaw": -90,
+   "size_m": 0.12,
+   "height_m": 0.12,
+   "label": "Zuidhek west"
+  },
+  {
+   "id": 3,
+   "x": 5.507,
+   "y": 3.7,
+   "yaw": 0,
+   "size_m": 0.12,
+   "height_m": 0.12,
+   "label": "Oosthek"
+  },
+  {
+   "id": 4,
+   "x": 2.493,
+   "y": 4.3,
+   "yaw": 180,
+   "size_m": 0.12,
+   "height_m": 0.12,
+   "label": "Westhek"
+  }
+ ],
+ "robot": {
+  "x": 4.3,
+  "y": 2.5,
+  "heading": 90
+ }
+}

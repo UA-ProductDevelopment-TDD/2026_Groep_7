@@ -19,6 +19,7 @@
     <button type="button" id="connectBle" class="primary" title="Verbinden via Bluetooth (Chrome of Edge)">Bluetooth</button>
     <button type="button" id="connectUsb" title="Verbinden via de USB-kabel">USB</button>
     <button type="button" id="connectTest" title="Oefenen zonder robot: commando's verschijnen alleen in het logboek">Test</button>
+    <button type="button" id="connectSim" title="Verbinden met de gesimuleerde robot (pybullet, geen echte robot nodig)">Simulatie</button>
     <button type="button" id="disconnect" hidden>Verbreek</button>
     <span class="status" id="robotStatus" role="status">Niet verbonden</span>
   </div>
@@ -61,10 +62,16 @@
     <div class="camera-view" id="cameraView">
       <img id="cameraImage" alt="Live camerabeeld" hidden>
       <canvas id="cameraBoxes" aria-hidden="true"></canvas>
+      <canvas id="markerBoxes" aria-hidden="true"></canvas>
       <div class="camera-empty" id="cameraEmpty"></div>
       <div class="camera-distance" id="cameraDistance" title="Afstand gemeten door de SRF05 op de camera" hidden></div>
     </div>
     <p class="note" id="cameraInfo" role="status"></p>
+    <div class="row markers-bar">
+      <button type="button" id="markersDetect" title="Zoekt ArUco-markers van de opgeslagen kaart in het camerabeeld en berekent waar de robot staat">Waar ben ik? (markers)</button>
+      <label class="check"><input type="checkbox" id="markersAuto"> Automatisch elke 2 s</label>
+    </div>
+    <div id="markersResult" role="status"></div>
   </section>
 
   <section class="card twin-card" aria-label="3D-robot">
@@ -82,12 +89,14 @@
   <aside class="card side" aria-label="Besturing">
     <div class="tabs" role="tablist" id="tabList">
       <button type="button" role="tab" data-tab="drive" aria-selected="true">Besturen</button>
+      <button type="button" role="tab" data-tab="status" aria-selected="false" tabindex="-1">Status</button>
       <button type="button" role="tab" data-tab="scan" aria-selected="false" tabindex="-1">Scannen</button>
       <button type="button" role="tab" data-tab="motions" aria-selected="false" tabindex="-1">Bewegingen</button>
       <button type="button" role="tab" data-tab="motors" aria-selected="false" tabindex="-1">Motoren</button>
       <button type="button" role="tab" data-tab="log" aria-selected="false" tabindex="-1">Logboek</button>
     </div>
     <div role="tabpanel" data-tab="drive" id="drivePanel"></div>
+    <div role="tabpanel" data-tab="status" id="statusPanel" hidden></div>
     <div role="tabpanel" data-tab="scan" id="scanPanel" hidden></div>
     <div role="tabpanel" data-tab="motions" id="motionsPanel" hidden></div>
     <div role="tabpanel" data-tab="motors" id="motorsPanel" hidden></div>

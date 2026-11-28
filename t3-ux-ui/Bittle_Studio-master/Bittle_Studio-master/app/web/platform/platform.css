@@ -85,6 +85,13 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); font-weight: 600;
 .camera-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .camera-empty { padding: 36px 16px 16px; color: var(--muted); text-align: center; max-width: 420px; font-size: 13px; }
 .camera-empty b { color: var(--text); }
+.markers-bar { margin-top: 6px; }
+#markersResult { font-size: 13px; }
+#markersResult .status-row { margin: 2px 0; }
+.status-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.status-row > span { color: var(--muted); }
+.status-value { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.status-value.low { color: var(--bad); }
 .camera-distance { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 4px; background: rgba(5, 9, 13, .8); color: #6ad08a; font: 600 13px system-ui; font-variant-numeric: tabular-nums; pointer-events: none; }
 
 /* 3D robot */
