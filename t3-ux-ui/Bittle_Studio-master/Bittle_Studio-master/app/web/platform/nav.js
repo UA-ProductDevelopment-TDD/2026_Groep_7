@@ -11,7 +11,7 @@ const ROBOT_RADIUS = 0.13;       // m, the body plus a margin: the map items are
 const DOCK_BOX = 0.2;            // m, [ONBEKEND] size of the dock station on the map: a square round the dock point
 const APPROACH_DISTANCE = 0.35;  // m, the approach point lies this far in front of the dock
 const CELL = 0.02;               // m, occupancy grid
-const MAX_BURST = 0.6;           // m per walk burst
+const MAX_BURST = 0.25;          // m per walk burst: short, so that every burst can be re-aimed from the current pose
 const HEADING_TOL = 10;          // degrees
 const DEFAULT_WALK = 0.05;       // m/s [ONBEKEND for the real robot]
 const DEFAULT_TURN = 30;         // deg/s [ONBEKEND for the real robot]
@@ -21,8 +21,13 @@ const NECK_YAW = 0.85;           // a neck angle turns the camera view by about 
 const OBSTACLE_CM = 15;          // forward distance below this, not predicted by the map: an obstacle (chicken, object)
 const DIST_FRESH_S = 0.5;        // a distance reading older than this is "not available"
 const DOCK_FRONT = 0.12;         // m, face of the dock stop block in front of the dock point [ONBEKEND real dock; sim_world DOCK_STOP_FACE]
+const MARKER_RANGE_GAP = 1.2;     // m: a corridor narrower than this is also centred, so that the markers of both walls stay within reach (about 0.6 m each)
 const PATROL_CLEARANCE = 0.30;   // m between the patrol loop and the house walls
-const GOOD_SKIP_M = 0.4;         // no marker check on a short straight segment while the drift since the last fix is below this
+const DRIFT_CM_PER_M = 8;        // cm lateral uncertainty per metre walked since the last fix. SIM: the body veers 1-4 cm/m (measured, 6 s kwkF runs) plus a heading estimate that can be ~5 degrees off = 9 cm/m; [ONBEKEND for the real robot]
+const FIX_UNC_M = 0.06;          // re-fix (a quick marker look) when the estimated lateral uncertainty exceeds this
+const NARROW_UNC_M = 0.04;       // ... or already above this before a leg into a narrow corridor
+const REAIM_TOL = 6;             // degrees: after every burst the heading is corrected from the CURRENT pose when it is further off than this
+const LOOKAHEAD = 0.3;           // m: the carrot on the planned segment that the burst aims at
 const KEY = 'bittle-platform.nav';
 const ALLOWED = /^(kwkF|kbk|kvtL|kvtR|kbalance|d|m 0 -?\d{1,3}|gp)$/;
 
@@ -228,13 +233,13 @@ function segmentsCross(x1, y1, x2, y2, [ax, ay, bx, by]) {
 }
 
 /** The markers of the map that the camera could see from `pose` ({x, y, heading}): {id, rel (degrees from the heading), dist}. */
-export function visibleMarkers(map, pose, minDist = 0.2, maxDist = 1.1) {
+export function visibleMarkers(map, pose, minDist = 0.2, maxDist = 1.1, maxOblique = 75) {
   const { rects, segments } = obstacles(map, null), out = [];
   for (const m of map.markers || []) {
     const dx = m.x - pose.x, dy = m.y - pose.y, dist = Math.hypot(dx, dy);
     if (dist < minDist || dist > maxDist) continue;
     const toRobot = deg(Math.atan2(-dy, -dx));                    // from the marker to the robot
-    if (Math.abs(diff(toRobot, m.yaw ?? 0)) > 75) continue;       // seen from behind or too obliquely
+    if (Math.abs(diff(toRobot, m.yaw ?? 0)) > maxOblique) continue;       // seen from behind or too obliquely
     const ex = m.x + 0.05 * (pose.x - m.x) / dist, ey = m.y + 0.05 * (pose.y - m.y) / dist;   // a little off the wall the marker hangs on
     let blocked = segments.some(sg => segmentsCross(pose.x, pose.y, ex, ey, sg));
     for (let t = 0; !blocked && t < dist - 0.08; t += 0.02) {
@@ -247,8 +252,8 @@ export function visibleMarkers(map, pose, minDist = 0.2, maxDist = 1.1) {
 }
 
 /** Camera directions (degrees from the heading) ranked by how many markers they should show, best first. */
-export function rankDirections(map, pose, hfov = 53) {
-  const vis = visibleMarkers(map, pose), half = hfov / 2 - 4, ranked = [];
+export function rankDirections(map, pose, hfov = 53, maxDist = 1.1, maxOblique = 75) {
+  const vis = visibleMarkers(map, pose, 0.2, maxDist, maxOblique), half = hfov / 2 - 4, ranked = [];
   for (let theta = -180; theta < 180; theta += 5) {
     let score = 0; const ids = [];
     for (const v of vis) if (Math.abs(diff(v.rel, theta)) <= half) { score += 1.3 - v.dist; ids.push(v.id); }   // nearer markers are bigger in the picture
@@ -269,7 +274,13 @@ export function patrolLoop(map, clearance = PATROL_CLEARANCE) {
   const xs = fencePts.map(p => p[0]), ys = fencePts.map(p => p[1]);
   const lo = [fencePts.length ? Math.min(...xs) : 0, fencePts.length ? Math.min(...ys) : 0];
   const hi = [fencePts.length ? Math.max(...xs) : W, fencePts.length ? Math.max(...ys) : H];
-  const a = rad(house.angle || 0), c = Math.cos(a), s = Math.sin(a), hw = house.w / 2 + clearance, hh = house.h / 2 + clearance;
+  const a = rad(house.angle || 0), c = Math.cos(a), s = Math.sin(a);
+  // d) a corridor between the house and the fence that is narrower than 2 x (clearance + robot radius): the loop runs down its middle
+  const axis = Math.abs(house.angle || 0) < 1 && fencePts.length > 0;
+  const gap = { w: house.x - house.w / 2 - lo[0], e: hi[0] - house.x - house.w / 2, s: house.y - house.h / 2 - lo[1], n: hi[1] - house.y - house.h / 2 };
+  const cl = {}, narrowSide = {};
+  for (const k of ["w", "e", "s", "n"]) { narrowSide[k] = axis && gap[k] < Math.max(2 * (clearance + ROBOT_RADIUS), MARKER_RANGE_GAP); cl[k] = narrowSide[k] ? Math.max(0.05, gap[k] / 2) : clearance; }
+  const hwE = house.w / 2 + cl.e, hwW = house.w / 2 + cl.w, hhN = house.h / 2 + cl.n, hhS = house.h / 2 + cl.s;
   let clamped = false;
   const toWorld = (lx, ly) => {
     let x = house.x + lx * c - ly * s, y = house.y + lx * s + ly * c;
@@ -278,15 +289,16 @@ export function patrolLoop(map, clearance = PATROL_CLEARANCE) {
     if (cx !== x || cy !== y) clamped = true;
     return { x: cx, y: cy };
   };
-  const corners = [toWorld(-hw, -hh), toWorld(hw, -hh), toWorld(hw, hh), toWorld(-hw, hh)];
+  const corners = [toWorld(-hwW, -hhS), toWorld(hwE, -hhS), toWorld(hwE, hhN), toWorld(-hwW, hhN)];
+  const sideNarrow = [narrowSide.s, narrowSide.e, narrowSide.n, narrowSide.w];   // the side from corner i to corner i+1
   const points = [];
   corners.forEach((p, i) => {
     const q = corners[(i + 1) % 4];
-    points.push({ ...p, corner: true }, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, corner: false });
+    points.push({ ...p, corner: true, narrow: sideNarrow[i] || sideNarrow[(i + 3) % 4] }, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, corner: false, narrow: sideNarrow[i] });
   });
   const rect = { x: house.x, y: house.y, w: house.w, h: house.h, angle: house.angle || 0 };
   const tight = points.some(p => distToRect(p.x, p.y, rect) < ROBOT_RADIUS + 0.02);
-  return { points, clamped, tight, clearance };
+  return { points, clamped, tight, clearance, centred: sideNarrow.filter(Boolean).length };
 }
 
 // ---------------------------------------------------------------- the navigator
@@ -311,6 +323,9 @@ export function initNav(root, { robot, getMap, mapApi }) {
     return { value: DEFAULT_TURN, source: 'standaard [ONBEKEND voor de echte robot]' };
   };
   const walkSpeed = () => walkInfo().value, turnRate = () => turnInfo().value;
+  // a) lateral uncertainty of the pose: grows with the distance walked since the last marker fix (editable, cm per metre)
+  const driftRate = () => (stored.drift_cm_per_m !== undefined && Number.isFinite(Number(stored.drift_cm_per_m)) && Number(stored.drift_cm_per_m) >= 0 ? Number(stored.drift_cm_per_m) : DRIFT_CM_PER_M) / 100;
+  const uncertainty = () => 0.01 + S.sinceFix * driftRate();   // m
   // start delay of the gait: only known for the simulation ([ONBEKEND] for the real robot: then 0)
   const walkDelay = () => (transport === 'sim' && sim.cal?.walkDelay) || 0;
   const turnDelay = () => (transport === 'sim' && sim.cal?.turnDelay) || 0;
@@ -395,6 +410,7 @@ export function initNav(root, { robot, getMap, mapApi }) {
     return { input, label: h('label', { class: 'check', title }, input, ' ' + text) };
   };
   ui.clearance = numInput('patrol_clearance', PATROL_CLEARANCE, { max: '2', 'aria-label': 'Afstand tot het huisje in meter' });
+  ui.drift = numInput('drift_cm_per_m', DRIFT_CM_PER_M, { max: '50', 'aria-label': 'Zijwaartse onzekerheid in cm per gelopen meter (sim gemeten; echte robot [ONBEKEND])' });
   ui.laps = numInput('patrol_laps', 1, { step: '1', max: '99', 'aria-label': 'Aantal rondes (0 is tot Stop)' });
   ui.patrolDock = checkInput('patrol_dock', false, 'Na de ronde naar laadstation', 'Rijdt na de laatste ronde naar het laadstation en dokt');
   ui.useDist = checkInput('use_distance', true, 'Afstandssensor gebruiken', 'Obstakelstop (< 15 cm vooruit, niet op de kaart) en afstand bij het dokken');
@@ -415,6 +431,7 @@ export function initNav(root, { robot, getMap, mapApi }) {
     h('label', { class: 'check', title: 'Tekent de echte positie van de gesimuleerde robot (alleen bij Simulatie) als gestippelde robot "sim"' }, ui.truthBox, ' Toon echte sim-positie'),
     h('h3', { text: 'Patrouille' }),
     h('div', { class: 'status-row nav-setting' }, h('span', { text: 'Afstand tot het huisje' }), h('span', { class: 'inline' }, ui.clearance, h('span', { text: 'm' }))),
+    h('div', { class: 'status-row nav-setting', title: 'Zijwaartse onzekerheid van de positie per gelopen meter sinds de laatste marker-fix; boven 6 cm volgt een nieuwe fix. Sim: gemeten, echte robot [ONBEKEND]' }, h('span', { text: 'Drift (cm per m)' }), h('span', { class: 'inline' }, ui.drift)),
     h('div', { class: 'status-row nav-setting' }, h('span', { text: 'Rondes (0 = tot Stop)' }), h('span', { class: 'inline' }, ui.laps)),
     ui.patrolDock.label,
     h('div', { class: 'row', style: 'margin-top:8px' }, ui.patrolBtn, ui.previewBtn, ui.goBtn),
@@ -898,6 +915,17 @@ export function initNav(root, { robot, getMap, mapApi }) {
   }
 
   async function quickFix(forceBetter = false) {
+    // c) predictive look: standing still, the neck turns to where the map says markers are near (<= 1.2 m, seen from < 50 degrees)
+    const pmap = getMap()?.current(), tried = [];
+    if (pmap?.markers?.length && S.known) {
+      const angles = rankDirections(pmap, { x: S.x, y: S.y, heading: S.heading }, cameraSettings.hfov || 53, 1.2, 50).slice(0, 3)
+        .map(c => Math.round(Math.max(-90, Math.min(90, c.theta / NECK_YAW))));
+      if (angles.length) {
+        tried.push(...angles);
+        const predicted = await sweep([...new Set(angles)], 'Voorspelde blik');
+        if (good(predicted) && plausible(predicted, 'Bijsturen (voorspeld)')) { applyFix(predicted, 'Positie bijgesteld (voorspeld)', false); await syncGyro(); return true; }
+      }
+    }
     const data = await detectAt(0);
     let fix = data.robot && data.robot.quality >= 0.3 ? { ...data.robot, turnAt: S.turned } : null;
     // a corner or goal fix must correct the heading too, and one marker cannot: look round for a 2-marker fix
@@ -908,14 +936,17 @@ export function initNav(root, { robot, getMap, mapApi }) {
       const map = getMap()?.current();
       const guess = map?.markers?.length ? rankDirections(map, { x: S.x, y: S.y, heading: S.heading }, cameraSettings.hfov || 53).slice(0, 3)
         .map(c => Math.round(Math.max(-90, Math.min(90, c.theta / NECK_YAW)))).filter(a => Math.abs(a) > 8) : [];
-      fix = (await sweep([...new Set([...guess, -60, 60, -90, 90, -30, 30])].slice(0, 6), 'Bijsturen met de nek')) || single;
+      const angles = [...new Set([...guess, -60, 60, -90, 90, -30, 30])].filter(a => !tried.some(b => Math.abs(a - b) < 12)).slice(0, 4);   // do not look again where the predictive look already looked
+      fix = (angles.length ? await sweep(angles, 'Bijsturen met de nek') : null) || single;
     }
     if (!fix && data.robot) fix = { ...data.robot, turnAt: S.turned };
     if (!fix || fix.quality < 0.3) return false;   // weak single-marker fixes (quality 0.1-0.3) moved the pose by 20-70 cm in the sim
     // one marker only counts when it is unambiguous and agrees with the odometry within 10 cm (one far/oblique marker was 15-40 cm off)
     // (the sim's walk veers sideways, so a NEAR unambiguous marker - >= MIN_SIDE_PX wide, quality >= 0.5 - may overrule the odometry)
     const nearOne = !fix.ambiguous && fix.quality >= 0.5 && (fix.maxSide ?? 0) >= MIN_SIDE_PX;
-    if (fix.markers < 2 && !fix.joint_fit && !nearOne && (fix.ambiguous || Math.hypot(fix.x - S.x, fix.y - S.y) > 0.10)) { say('Bijsturen: een enkele marker wijkt te veel af van de odometrie: genegeerd'); return false; }
+    // a) the window in which one marker may overrule the odometry follows the uncertainty (2.5 sigma, at least 10 cm) for a good single marker
+    const agree = fix.quality >= 0.5 ? Math.max(0.10, 2.5 * uncertainty()) : 0.10;
+    if (fix.markers < 2 && !fix.joint_fit && !nearOne && (fix.ambiguous || Math.hypot(fix.x - S.x, fix.y - S.y) > agree)) { say('Bijsturen: een enkele marker wijkt te veel af van de odometrie: genegeerd'); return false; }
     if (!plausible(fix, 'Bijsturen')) return false;
     // the heading of ONE marker can be 30 degrees off (face-on view): keep the gyro heading unless two markers agree
     applyFix(fix, 'Positie bijgesteld', fix.quality < 0.3 || (fix.markers < 2 && S.yawRef !== null));
@@ -997,13 +1028,27 @@ export function initNav(root, { robot, getMap, mapApi }) {
   }
 
   class Replan extends Error {}
-  async function driveLeg(target, tolerance, label, allowReplan = true, { forceFix = false } = {}) {
-    for (let step = 0; step < 40; step++) {
+  async function driveLeg(target, tolerance, label, allowReplan = true, { forceFix = false, from = null } = {}) {
+    let preFixed = false;
+    for (let step = 0; step < 60; step++) {
       check();
       const dx = target.x - S.x, dy = target.y - S.y, distance = Math.hypot(dx, dy);
       if (distance <= tolerance) return;
-      const bearing = deg(Math.atan2(dy, dx));
-      if (Math.abs(diff(bearing, S.heading)) > HEADING_TOL) { say(`${label}: draaien naar ${fmt(bearing, 0)}°`); await faceHeading(bearing, HEADING_TOL); }
+      // a) before a leg into a narrow corridor the pose must be good: look at the markers first (standing still)
+      if (!preFixed && target.narrow && S.yawRef && uncertainty() > NARROW_UNC_M && await cameraOn()) {
+        preFixed = true;
+        say(`${label}: smalle gang, onzekerheid ${fmt(uncertainty() * 100, 0)} cm: eerst een marker-fix`);
+        try { await quickFix(); } catch (error) { if (error instanceof Cancelled) throw error; }
+        continue;
+      }
+      // b) pure pursuit: aim from the CURRENT pose at a carrot LOOKAHEAD ahead of our projection on the planned segment (not at a stale heading)
+      let aimX = target.x, aimY = target.y;
+      if (from) {
+        const sx = target.x - from.x, sy = target.y - from.y, len = Math.hypot(sx, sy);
+        if (len > 1e-6) { const along = Math.min(len, Math.max(0, ((S.x - from.x) * sx + (S.y - from.y) * sy) / len) + LOOKAHEAD); aimX = from.x + sx / len * along; aimY = from.y + sy / len * along; }
+      }
+      const bearing = deg(Math.atan2(aimY - S.y, aimX - S.x));
+      if (Math.abs(diff(bearing, S.heading)) > REAIM_TOL) { say(`${label}: draaien naar ${fmt(bearing, 0)}°`); await faceHeading(bearing, REAIM_TOL); }
       const burst = Math.min(MAX_BURST, distance);
       say(`${label}: ${fmt(burst)} m lopen (nog ${fmt(distance)} m)`);
       if (!await walkDistance(burst)) {
@@ -1012,13 +1057,17 @@ export function initNav(root, { robot, getMap, mapApi }) {
         continue;
       }
       if (!await cameraOn()) continue;
-      // d) a short straight segment with little drift since the last good fix: no marker check (gyro heading, odometry distance)
-      if (!forceFix && S.yawRef && burst < GOOD_SKIP_M && S.sinceFix < GOOD_SKIP_M) { say(`${label}: geen markercontrole (${fmt(S.sinceFix * 100, 0)} cm gelopen sinds de laatste fix)`); continue; }
+      // a) only look at the markers when the estimated lateral uncertainty has grown past FIX_UNC_M (gyro heading, odometry distance until then)
+      // (a forced fix - a corner - is taken on the last burst, not after every burst of the leg)
+      const arriving = distance - burst <= tolerance + 0.03;
+      if ((!forceFix || !arriving) && S.yawRef && uncertainty() <= FIX_UNC_M) { say(`${label}: geen markercontrole (onzekerheid ${fmt(uncertainty() * 100, 0)} cm, ${fmt(S.sinceFix * 100, 0)} cm gelopen sinds de laatste fix)`); continue; }
       const before = { x: S.x, y: S.y };
       const fixed = await quickFix(forceFix);
       // a fix that moves the robot far (the first position was wrong): the route was planned from the wrong place
       if (fixed && Math.hypot(S.x - before.x, S.y - before.y) > 0.3 && allowReplan) throw new Replan();
-      if (!fixed && S.sinceFix > (forceFix ? 0.8 : 1.0)) {
+      // lost = the estimated uncertainty has grown past ~15 cm (at the default drift: 1.9 m without a fix), not earlier:
+      // a blind search turns the body for minutes and walks it away from where it was
+      if (!fixed && S.sinceFix > Math.max(forceFix ? 0.8 : 1.0, driftRate() > 0 ? 0.15 / driftRate() : 0)) {
         setState('Positie kwijt: zoeken');
         if (!await locateSelf()) throw new Error('Lokalisatie kwijt: geen marker gevonden na een volledige draai.');
         setState('Rijden');
@@ -1054,7 +1103,7 @@ export function initNav(root, { robot, getMap, mapApi }) {
       try {
         for (let i = 1; i < plan.points.length; i++) {
           const last = i === plan.points.length - 1;
-          await driveLeg(plan.points[i], last ? tolerance : 0.08, `${label} ${i}/${plan.points.length - 1}`, attempt < 4, { forceFix: forceAll || (last && forceLast) });
+          await driveLeg(last ? { ...plan.points[i], narrow: goal.narrow } : plan.points[i], last ? tolerance : 0.08, `${label} ${i}/${plan.points.length - 1}`, attempt < 4, { forceFix: forceAll || (last && forceLast), from: plan.points[i - 1] });
           if (!last) {   // far off the planned line (a fix moved the pose): plan again from here
             const a = plan.points[i], b = plan.points[i + 1];
             if (distToSegment(S.x, S.y, a.x, a.y, b.x, b.y) > 0.3) { replan = true; say('Ver van de route: opnieuw plannen'); break; }
@@ -1238,7 +1287,7 @@ export function initNav(root, { robot, getMap, mapApi }) {
     showOverlay();
     let len = 0;
     for (let i = 0; i < p.points.length; i++) { const a = p.points[i], b = p.points[(i + 1) % p.points.length]; len += Math.hypot(b.x - a.x, b.y - a.y); }
-    ui.patrolInfo.textContent = `Route: 4 hoeken en 4 tussenpunten, ${fmt(len)} m per ronde${p.clamped ? ' (aan het hek begrensd)' : ''}${p.tight ? ' - Let op: op sommige plekken te dicht bij het huisje voor de robot' : ''}.`;
+    ui.patrolInfo.textContent = `Route: 4 hoeken en 4 tussenpunten, ${fmt(len)} m per ronde${p.clamped ? ' (aan het hek begrensd)' : ''}${p.centred ? ` (${p.centred} smalle gang${p.centred === 1 ? '' : 'en'} in het midden)` : ''}${p.tight ? ' - Let op: op sommige plekken te dicht bij het huisje voor de robot' : ''}.`;
     return p;
   }
   ui.previewBtn.addEventListener('click', previewPatrol);
