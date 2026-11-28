@@ -1,0 +1,516 @@
+<title>Bittle systeemkaart</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap');
+:root{
+  --bg:#f5f6f3; --fg:#17201b; --muted:#56615a; --line:#c6cdc6; --panel:#ffffff; --panel2:#eaede8;
+  --accent:#0b6e5c; --code-bg:#e3e9e3;
+  --ok-bg:#d3eedb; --ok-fg:#0d4a22;
+  --test-bg:#fae6b3; --test-fg:#5a3b00;
+  --build-bg:#d4e3fa; --build-fg:#0f3566;
+  --park-bg:#e0e0dc; --park-fg:#3b3b38;
+  --unk-bg:#f5d2d2; --unk-fg:#6b1313;
+  --field:#e8eee2; --hok:#d8c8a6; --egg:#f1d788; --dock:#eecb36; --mk-bg:#ffffff; --mk-fg:#111111; --arrow:#0b6e5c;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111613; --fg:#e5eae6; --muted:#9ba79f; --line:#33403a; --panel:#1a211d; --panel2:#222b26;
+  --accent:#4fd1b0; --code-bg:#242e28;
+  --ok-bg:#1d3a27; --ok-fg:#9be2b2;
+  --test-bg:#46350c; --test-fg:#f1cf7a;
+  --build-bg:#1b3050; --build-fg:#9bc2f2;
+  --park-bg:#2d302e; --park-fg:#b4b8b5;
+  --unk-bg:#4a1e1e; --unk-fg:#f2a3a3;
+  --field:#1b241e; --hok:#4a4231; --egg:#6b5a22; --dock:#8a7418; --mk-bg:#f0f0f0; --mk-fg:#111111; --arrow:#4fd1b0;
+  color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#111613; --fg:#e5eae6; --muted:#9ba79f; --line:#33403a; --panel:#1a211d; --panel2:#222b26;
+  --accent:#4fd1b0; --code-bg:#242e28;
+  --ok-bg:#1d3a27; --ok-fg:#9be2b2;
+  --test-bg:#46350c; --test-fg:#f1cf7a;
+  --build-bg:#1b3050; --build-fg:#9bc2f2;
+  --park-bg:#2d302e; --park-fg:#b4b8b5;
+  --unk-bg:#4a1e1e; --unk-fg:#f2a3a3;
+  --field:#1b241e; --hok:#4a4231; --egg:#6b5a22; --dock:#8a7418; --mk-bg:#f0f0f0; --mk-fg:#111111; --arrow:#4fd1b0;
+  color-scheme:dark;}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);margin:0;font:400 16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px));padding-block:28px 56px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;line-height:1.2;margin:0}
+h1{font-size:clamp(28px,5vw,40px);font-weight:700}
+h2{font-size:clamp(21px,3.4vw,27px);font-weight:700;margin-bottom:12px}
+h3{font-size:18px;font-weight:700;margin:26px 0 8px}
+section{border-top:2px solid var(--fg);padding-top:18px;margin-top:44px}
+p,li{max-width:70ch}
+p{margin:0 0 12px}
+a{color:var(--accent);overflow-wrap:anywhere}
+code,.cmd{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.86em;background:var(--code-bg);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.muted{color:var(--muted)}
+.lede{font-size:18px;max-width:62ch}
+.meta{color:var(--muted);font-size:14px;margin:6px 0 18px}
+
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;line-height:1;padding:5px 9px;border-radius:99px;white-space:nowrap;vertical-align:middle}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-ok{background:var(--ok-bg);color:var(--ok-fg)}
+.s-test{background:var(--test-bg);color:var(--test-fg)}
+.s-build{background:var(--build-bg);color:var(--build-fg)}
+.s-park{background:var(--park-bg);color:var(--park-fg)}
+.s-unk{background:var(--unk-bg);color:var(--unk-fg)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel)}
+.legend b{font-size:13px;margin-right:4px}
+
+.oneline{border-left:5px solid var(--accent);background:var(--panel);padding:12px 16px;margin:18px 0 0;max-width:72ch}
+.oneline b{font-family:"Space Grotesk",sans-serif}
+
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.scroll.bare{border:0;background:none}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--panel2);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.t-min{min-width:640px}.t-wide{min-width:860px}
+
+svg{display:block;width:100%;height:auto}
+.svg-min{min-width:720px}
+svg text{font-family:Inter,system-ui,sans-serif;fill:var(--fg);font-size:12px}
+svg .h{font-weight:700;font-size:14px;font-family:"Space Grotesk",Inter,sans-serif}
+svg .m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px}
+svg .sm{fill:var(--muted);font-size:11px}
+.box{fill:var(--panel);stroke:var(--fg);stroke-width:1.5}
+.box2{fill:var(--panel2);stroke:var(--line);stroke-width:1}
+.link{stroke:var(--accent);stroke-width:2;fill:none}
+.link.dash{stroke-dasharray:5 4;stroke:var(--muted)}
+.ah{fill:var(--accent)}
+.f-field{fill:var(--field);stroke:var(--fg);stroke-width:2}
+.f-hok{fill:var(--hok);stroke:var(--fg);stroke-width:1.2}
+.f-egg{fill:var(--egg);stroke:var(--fg);stroke-width:.8}
+.f-door{fill:var(--bg);stroke:var(--fg);stroke-width:1.2}
+.f-dock{fill:var(--dock);stroke:var(--fg);stroke-width:1.2}
+.f-robot{fill:none;stroke:var(--fg);stroke-width:1.5}
+.f-ghost{fill:none;stroke:var(--fg);stroke-width:1.2;stroke-dasharray:4 3}
+.f-pt{stroke:var(--fg);stroke-width:2;fill:none}
+.mk{fill:var(--mk-bg);stroke:var(--fg);stroke-width:1.5}
+.mkt{fill:var(--mk-fg)!important;font-weight:700;font-size:10px!important;text-anchor:middle}
+.face{stroke:var(--arrow);stroke-width:2.2;fill:none}
+.ahf{fill:var(--arrow)}
+
+.stack{display:grid;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.layer{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:6px 16px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:start}
+.layer:last-child{border-bottom:0}
+.layer h4{margin:0;font-family:"Space Grotesk",sans-serif;font-size:16px}
+.layer p{margin:0;font-size:14.5px}
+.layer .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.grid2>*,.grid3>*{min-width:0}
+.stat{border-left:4px solid var(--accent);padding:4px 12px}
+.stat b{display:block;font:700 26px/1.1 "Space Grotesk",sans-serif}
+.stat span{font-size:13.5px;color:var(--muted)}
+
+ol.steps{margin:8px 0 12px;padding-left:1.6em}
+ol.steps li{margin-bottom:6px}
+ol.check{list-style:none;counter-reset:c;padding:0;margin:8px 0}
+ol.check li{counter-increment:c;display:grid;grid-template-columns:24px 28px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:start}
+ol.check li::before{content:"";width:20px;height:20px;border:2px solid var(--fg);border-radius:4px;margin-top:2px}
+ol.check li::after{content:counter(c);order:-1;display:none}
+ol.check li span.n{font:500 14px "JetBrains Mono",monospace;color:var(--muted);padding-top:3px;order:1;grid-column:2}
+ol.check li div{grid-column:3}
+.plan{list-style:none;counter-reset:p;padding:0;margin:8px 0}
+.plan li{counter-increment:p;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start;max-width:none}
+.plan li::before{content:counter(p);font:500 14px "JetBrains Mono",monospace;color:var(--muted);padding-top:2px}
+.plan .chip{justify-self:end}
+.honest{border:2px solid var(--fg);background:var(--panel);border-radius:8px;padding:16px 18px}
+.honest ul{margin:8px 0 0;padding-left:1.2em}
+.honest li{margin-bottom:6px}
+.warn{border-left:5px solid var(--test-fg);background:var(--test-bg);color:var(--test-fg);padding:10px 14px;margin:14px 0;max-width:72ch;border-radius:0 6px 6px 0}
+details{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 12px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+footer{border-top:2px solid var(--fg);margin-top:48px;padding-top:16px;font-size:14px;color:var(--muted)}
+footer ul{padding-left:1.2em;margin:6px 0}
+@media (max-width:720px){
+  .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+  .layer{grid-template-columns:minmax(0,1fr)}
+  .layer .chips{justify-content:flex-start}
+  .plan li{grid-template-columns:26px minmax(0,1fr)}
+  .plan .chip{grid-column:2;justify-self:start}
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <h1>Bittle systeemkaart: kippenhok-bewaker</h1>
+  <p class="meta">Stand van 28-11-2026 &middot; voor de dag dat we eindelijk bij de robot kunnen</p>
+  <p class="lede">Eén overzicht van wat er is, hoe het samenhangt, wat al werkt (alleen in simulatie) en wat we op de testdag moeten uitzoeken.</p>
+  <div class="legend" role="list" aria-label="Legenda status">
+    <b>Legenda</b>
+    <span class="chip s-ok" role="listitem">Werkt in simulatie</span>
+    <span class="chip s-test" role="listitem">Nog te testen op robot</span>
+    <span class="chip s-build" role="listitem">Nog te bouwen</span>
+    <span class="chip s-park" role="listitem">Geparkeerd</span>
+    <span class="chip s-unk" role="listitem">Onbekend</span>
+  </div>
+  <div class="oneline"><b>In één zin.</b> Het laptop-platform combineert de camera (via wifi) en de robot (via Bluetooth) en navigeert met een met de hand getekende kaart waarop geprinte ArUco-markers hangen.</div>
+</header>
+
+<section id="componenten">
+  <h2>Componentenkaart</h2>
+  <p class="muted">Vier groepen en hoe ze praten. De pijlen gaan twee kanten op: commando's en opdrachten de ene kant, metingen en beelden de andere.</p>
+  <div class="scroll"><svg class="svg-min" viewBox="0 0 900 560" role="img" aria-label="Componentenkaart: robot, camera-module, laptop en simulatie met hun verbindingen">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10z"/></marker>
+    </defs>
+
+    <rect class="box" x="10" y="30" width="260" height="300" rx="6"/>
+    <text class="h" x="24" y="56">Bittle X robot</text>
+    <text class="sm" x="24" y="73">BiBoard V1 (ESP32)</text>
+    <text x="24" y="100">Servo's: 0 = nek, 8-15 = benen</text>
+    <text x="24" y="122">Gyro/IMU: MPU6050 of ICM42670</text>
+    <text class="m" x="36" y="140">gp / gP</text><text class="sm" x="96" y="140">lezen</text>
+    <text x="24" y="164">Batterij</text><text class="m" x="86" y="164">P</text>
+    <text x="24" y="188">Buzzer</text><text class="m" x="74" y="188">b &lt;toon&gt; &lt;duur&gt;</text>
+    <text x="24" y="206">Volume</text><text class="m" x="74" y="206">b 0-10</text><text class="sm" x="130" y="206">&#183; miauw:</text><text class="m" x="178" y="206">u</text>
+    <line x1="24" y1="222" x2="256" y2="222" stroke="var(--line)"/>
+    <text class="sm" x="24" y="240">Petoi-tekstcommando's</text>
+    <text class="m" x="24" y="260">kwkF</text><text class="sm" x="64" y="260">lopen</text>
+    <text class="m" x="112" y="260">kvtL kvtR</text><text class="sm" x="180" y="260">draaien</text>
+    <text class="m" x="24" y="280">kbalance</text><text class="sm" x="90" y="280">staan</text>
+    <text class="m" x="130" y="280">d</text><text class="sm" x="142" y="280">rust</text>
+    <text class="m" x="24" y="300">m 0 &lt;graden&gt;</text><text class="sm" x="116" y="300">nek</text>
+
+    <rect class="box" x="340" y="30" width="220" height="300" rx="6"/>
+    <text class="h" x="354" y="56">Laptop</text>
+    <text class="sm" x="354" y="73">Bittle Platform</text>
+    <text class="m" x="354" y="90">http://127.0.0.1:8790</text>
+    <rect class="box2" x="352" y="104" width="196" height="84" rx="4"/>
+    <text class="h" x="362" y="124" style="font-size:12px">Browser</text>
+    <text x="362" y="144">robotverbinding</text>
+    <text x="362" y="162">navigatie, kaart, 3D</text>
+    <rect class="box2" x="352" y="198" width="196" height="120" rx="4"/>
+    <text class="h" x="362" y="218" style="font-size:12px">Python-server</text>
+    <text x="362" y="238">camera</text>
+    <text x="362" y="256">markerherkenning</text>
+    <text class="m" x="362" y="272" style="font-size:10px">/api/markers/detect</text>
+    <text x="362" y="292">kaarten, scans</text>
+
+    <rect class="box" x="630" y="30" width="260" height="300" rx="6"/>
+    <text class="h" x="644" y="56">Camera-module op de kop</text>
+    <text x="644" y="88">XIAO ESP32S3</text>
+    <text x="644" y="112">Grove Vision AI V2 + Pi-camera</text>
+    <text x="644" y="136">SRF05 ultrasoon</text>
+    <text class="sm" x="760" y="136">(later ToF)</text>
+    <text x="644" y="170">Eigen powerbank</text><text class="sm" x="750" y="170">(besloten)</text>
+    <line x1="644" y1="190" x2="876" y2="190" stroke="var(--line)"/>
+    <text class="sm" x="644" y="210">Levert aan de laptop</text>
+    <text x="644" y="230">camerabeelden</text>
+    <text x="644" y="250">AI-boxen + klassenamen</text>
+    <text x="644" y="270">afstand (cm)</text>
+
+    <line class="link" x1="272" y1="150" x2="338" y2="150" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <text x="305" y="130" text-anchor="middle" class="h" style="font-size:12px">Bluetooth</text>
+    <text x="305" y="172" text-anchor="middle" class="sm">of USB</text>
+    <text x="305" y="187" text-anchor="middle" class="sm">Chrome/Edge</text>
+    <line class="link" x1="562" y1="150" x2="628" y2="150" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <text x="595" y="130" text-anchor="middle" class="h" style="font-size:12px">wifi</text>
+    <text x="595" y="172" text-anchor="middle" class="sm">TCP 3333</text>
+    <text x="595" y="187" text-anchor="middle" class="sm">of USB</text>
+
+    <rect class="box" x="300" y="410" width="300" height="130" rx="6" stroke-dasharray="6 4"/>
+    <text class="h" x="314" y="434">Simulatie: testen zonder robot</text>
+    <text class="m" x="314" y="456">sim_bridge</text>
+    <text x="314" y="476">poort 3333: nepcamera</text>
+    <text x="314" y="494">poort 8791: neprobot + live viewer</text>
+    <text class="m" x="314" y="512" style="font-size:10.5px">http://127.0.0.1:8791/</text>
+    <text class="sm" x="314" y="530">wereld gebouwd uit dezelfde kaart</text>
+    <line class="link" x1="400" y1="408" x2="400" y2="332" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <line class="link" x1="500" y1="408" x2="500" y2="332" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <text x="392" y="372" text-anchor="end" class="m">3333</text><text x="392" y="388" text-anchor="end" class="sm">neemt de camera over</text>
+    <text x="508" y="372" class="m">8791</text><text x="508" y="388" class="sm">neemt de robot over</text>
+  </svg></div>
+
+  <h3>Wat gaat erin, wat komt eruit</h3>
+  <div class="scroll"><table class="t-min">
+    <thead><tr><th>Component</th><th>Gaat erin</th><th>Komt eruit</th></tr></thead>
+    <tbody>
+      <tr><td><b>Bittle X robot</b></td>
+        <td>Petoi-tekstcommando's via Bluetooth of USB: <code>kwkF</code>, <code>kvtL</code>, <code>kvtR</code>, <code>kbalance</code>, <code>d</code>, <code>m 0 &lt;graden&gt;</code>, <code>b</code>, <code>u</code></td>
+        <td>Gyro-waarden (<code>gp</code>/<code>gP</code>), batterijspanning (<code>P</code>), beweging</td></tr>
+      <tr><td><b>Camera-module</b></td>
+        <td>Wifi-verbinding op TCP-poort 3333 (of USB); stroom van een eigen powerbank</td>
+        <td>Camerabeelden, AI-boxen met klassenamen van de Vision AI V2, afstandsregels <code>{"type":1,"name":"DISTANCE","data":{"cm":&hellip;}}</code></td></tr>
+      <tr><td><b>Laptop (Bittle Platform)</b></td>
+        <td>Beelden en afstand van de camera, gyro en batterij van de robot, de kaart (met de hand getekend)</td>
+        <td>Commando's naar de robot, positie en route, markerherkenning, scans</td></tr>
+      <tr><td><b>Simulatie</b></td>
+        <td>Dezelfde commando's die naar de echte robot zouden gaan</td>
+        <td>Nepcamerabeeld (poort 3333), robotstatus met echte simpositie <code>map_pose</code> en kalibratie (poort 8791), live viewer</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="laadstation">
+  <h2>Hoe vindt de robot het laadstation?</h2>
+  <p>Geen enkele bron is genoeg. De navigatie legt zeven lagen over elkaar; elke laag dekt een zwakte van de andere.</p>
+  <div class="stack">
+    <div class="layer"><h4>Kaart</h4><p>Weet waar het dock, het hok en de markers staan. Wordt met de hand ingevoerd.</p><div class="chips"><span class="chip s-ok">Werkt in simulatie</span></div></div>
+    <div class="layer"><h4>Camera + markers</h4><p>Geeft de positie. De kijkrichting is alleen betrouwbaar met minstens 2 markers in beeld; met 1 marker kan hij ongeveer 30&deg; fout zijn. Dockmarkers: 0 (achter het dock) en 8 (ernaast).</p><div class="chips"><span class="chip s-ok">Werkt in simulatie</span></div></div>
+    <div class="layer"><h4>Gyro</h4><p>Houdt de kijkrichting vast tussen marker-fixes door en tijdens draaien. Het teken van de yaw op de echte robot is [ONBEKEND].</p><div class="chips"><span class="chip s-test">Nog te testen op robot</span></div></div>
+    <div class="layer"><h4>Odometrie</h4><p>Afstand uit loopsnelheid &times; tijd. In de simulatie 0,052 m/s; op de echte robot [ONBEKEND].</p><div class="chips"><span class="chip s-ok">Werkt in simulatie</span><span class="chip s-unk">Onbekend</span></div></div>
+    <div class="layer"><h4>Afstandssensor</h4><p>De SRF05 wordt nu alleen door de scan gebruikt, niet door de navigatie. De ToF-sensor komt later voor de laatste centimeters en om te stoppen bij een obstakel.</p><div class="chips"><span class="chip s-build">Nog te bouwen</span></div></div>
+    <div class="layer"><h4>Mechanisch</h4><p>Trechter en magneten van het dock vangen ongeveer &plusmn;15 mm en &plusmn;10&deg; op. Dit is een ontwerpwaarde van laadstation v4, niet bewezen. Let op: marker 0 hangt achter het dock op 10 cm hoogte; het dock zelf mag die marker niet afdekken (in de simulatie is het dockblok daarom maar 6 cm hoog). Hoogte van het echte dock: [ONBEKEND].</p><div class="chips"><span class="chip s-unk">Onbekend</span></div></div>
+    <div class="layer"><h4>Bevestiging</h4><p>Idee: stijgt de batterijspanning (<code>P</code>) na het dokken, dan laadt de robot.</p><div class="chips"><span class="chip s-build">Nog te bouwen</span></div></div>
+  </div>
+  <h3>Simulatieresultaat</h3>
+  <div class="grid3">
+    <div class="stat"><b>4 van 4</b><span>runs gedockt</span></div>
+    <div class="stat"><b>3 &ndash; 5,5 cm</b><span>afstand tot de dockpositie</span></div>
+    <div class="stat"><b>3 &ndash; 26&deg;</b><span>kijkrichting ernaast</span></div>
+  </div>
+</section>
+
+<section id="naar-laadstation">
+  <h2>"Naar laadstation": de stappen</h2>
+  <ol class="steps">
+    <li><b>Zoek positie.</b> Nek van -60 tot 60&deg;, daarna het lijf in stappen van ~30&deg;.</li>
+    <li><b>A*-route</b> rond het hok.</li>
+    <li><b>Draaien</b> met de gyro.</li>
+    <li><b>Lopen in stukjes</b> van hoogstens 0,6 m.</li>
+    <li><b>Markercheck.</b></li>
+    <li><b>Aanlooppunt</b> 35 cm voor het dock.</li>
+    <li><b>Op de dock-as sturen</b> in stukjes van hoogstens 10 cm.</li>
+    <li><b>Laatste markercheck.</b></li>
+    <li><code>kbalance</code>, daarna <code>d</code>.</li>
+  </ol>
+  <p><b>Stop = Esc</b> (of de Stop-knop). Hou altijd een hand klaar.</p>
+  <p><b>Zitten de markerherkenners er al in?</b> Ja. De Python-server zoekt in elk camerabeeld naar de markers en rekent daaruit de positie van de robot. De robot rijdt niet "naar een marker", maar naar een <b>punt op de kaart</b> (nu: het dock). De markers dienen om onderweg te weten waar hij is. Naar een ander punt rijden (patrouille) kan de routeplanner al, maar daar is nog geen knop voor.</p>
+
+  <h3>Waarom duurt het 4-5 minuten en hoe sneller?</h3>
+  <p>In de simulatie draait het lijf ongeveer 10&deg;/s en elke draai-burst heeft ~1,2 s opstartvertraging. Een volledige zoektocht kan 12 lijfstappen zijn, elk met 5 nekposities &times; ~0,8 s, ~3 s draaien, opstart en uitrusten. Dat is ongeveer 1,5 tot 2 minuten (schatting uit de simulatie, niet gemeten op de robot). Daarna volgen de routedraaien en korte looppjes met markerchecks.</p>
+  <p><b>Sneller:</b></p>
+  <ul>
+    <li>Markers herkennen tijdens het draaien (camera ~5-6 beelden/s) in plaats van stoppen en kijken.</li>
+    <li>De zoektocht stoppen zodra 2 markers zichtbaar zijn.</li>
+    <li>3 nekposities in plaats van 5.</li>
+    <li>Markers van 15 cm op het dock en de verre wanden.</li>
+    <li>De echte draai- en loopsnelheid meten; die kunnen anders zijn dan in de simulatie.</li>
+    <li>Checks overslaan op korte rechte stukken.</li>
+  </ul>
+</section>
+
+<section id="markers">
+  <h2>Markers in het standaardhok</h2>
+  <p class="muted">Bovenaanzicht op schaal (noord boven). Veld binnen het hek 278 &times; 153 cm. Oorsprong (0, 0) = zuidwest-binnenhoek. Vierkantjes zijn de ArUco-nummers; het pijltje toont waar het bedrukte vlak naartoe kijkt.</p>
+  <div class="scroll"><svg class="svg-min" viewBox="0 0 900 520" role="img" aria-label="Bovenaanzicht van het standaardhok met 11 markers, hok, deur, eierzone, dock, robotstart en aanloop">
+    <defs>
+      <marker id="ahf" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="ahf" d="M0,0 L10,5 L0,10z"/></marker>
+    </defs>
+    <rect class="f-field" x="30" y="20" width="834" height="459"/>
+    <rect class="f-hok" x="249" y="128" width="297" height="192"/>
+    <text x="262" y="150" class="h" style="font-size:13px">Kippenhok</text>
+    <text x="262" y="166" class="sm">99 &times; 64 cm</text>
+    <rect class="f-egg" x="480" y="164" width="54" height="123"/>
+    <text x="507" y="228" text-anchor="middle" class="sm" style="fill:var(--fg)">Eieren</text>
+    <rect class="f-door" x="279" y="317" width="78" height="6"/>
+    <text x="272" y="336" text-anchor="end" class="sm">Deur 26 cm</text>
+
+    <rect class="f-dock" x="777" y="365" width="87" height="81"/>
+    <text x="820" y="392" text-anchor="middle" class="h" style="font-size:13px">Dock</text>
+    <text x="820" y="408" text-anchor="middle" class="sm" style="fill:var(--fg)">29 &times; 27 cm</text>
+    <rect class="f-ghost" x="717" y="387.5" width="60" height="39"/>
+    <text x="734" y="462" text-anchor="middle" class="sm">robot gedockt (239, 24)</text>
+    <line class="f-pt" x1="642" y1="396" x2="642" y2="418"/><line class="f-pt" x1="631" y1="407" x2="653" y2="407"/>
+    <text x="642" y="386" text-anchor="middle" class="sm" style="fill:var(--fg)">Aanloop (204, 24)</text>
+    <line class="face" x1="656" y1="407" x2="712" y2="407" stroke-dasharray="4 3" marker-end="url(#ahf)"/>
+    <text x="684" y="425" text-anchor="middle" class="sm">35 cm</text>
+
+    <rect class="f-robot" x="298.5" y="347" width="39" height="60"/>
+    <line class="face" x1="318" y1="347" x2="318" y2="332" marker-end="url(#ahf)"/>
+    <text x="346" y="384" class="sm" style="fill:var(--fg)">Robotstart (96, 34)</text>
+    <text x="346" y="399" class="sm">kijkt naar het noorden</text>
+
+    <g>
+      <line class="face" x1="864" y1="407" x2="842" y2="407" marker-end="url(#ahf)"/><rect class="mk" x="856" y="399" width="16" height="16"/><text class="mkt" x="864" y="410.5">0</text>
+      <line class="face" x1="30" y1="299" x2="52" y2="299" marker-end="url(#ahf)"/><rect class="mk" x="22" y="291" width="16" height="16"/><text class="mkt" x="30" y="302.5">1</text>
+      <line class="face" x1="30" y1="239" x2="52" y2="239" marker-end="url(#ahf)"/><rect class="mk" x="22" y="231" width="16" height="16"/><text class="mkt" x="30" y="242.5">2</text>
+      <line class="face" x1="249" y1="260" x2="227" y2="260" marker-end="url(#ahf)"/><rect class="mk" x="241" y="252" width="16" height="16"/><text class="mkt" x="249" y="263.5">3</text>
+      <line class="face" x1="249" y1="200" x2="227" y2="200" marker-end="url(#ahf)"/><rect class="mk" x="241" y="192" width="16" height="16"/><text class="mkt" x="249" y="203.5">4</text>
+      <line class="face" x1="450" y1="20" x2="450" y2="42" marker-end="url(#ahf)"/><rect class="mk" x="442" y="12" width="16" height="16"/><text class="mkt" x="450" y="23.5">5</text>
+      <line class="face" x1="450" y1="479" x2="450" y2="457" marker-end="url(#ahf)"/><rect class="mk" x="442" y="471" width="16" height="16"/><text class="mkt" x="450" y="482.5">6</text>
+      <line class="face" x1="510" y1="479" x2="510" y2="457" marker-end="url(#ahf)"/><rect class="mk" x="502" y="471" width="16" height="16"/><text class="mkt" x="510" y="482.5">7</text>
+      <line class="face" x1="864" y1="329" x2="842" y2="329" marker-end="url(#ahf)"/><rect class="mk" x="856" y="321" width="16" height="16"/><text class="mkt" x="864" y="332.5">8</text>
+      <line class="face" x1="864" y1="209" x2="842" y2="209" marker-end="url(#ahf)"/><rect class="mk" x="856" y="201" width="16" height="16"/><text class="mkt" x="864" y="212.5">9</text>
+      <line class="face" x1="864" y1="149" x2="842" y2="149" marker-end="url(#ahf)"/><rect class="mk" x="856" y="141" width="16" height="16"/><text class="mkt" x="864" y="152.5">10</text>
+    </g>
+    <text x="30" y="505" class="sm">(0, 0) zuidwest-hoek</text>
+    <text x="447" y="505" text-anchor="middle" class="sm">278 cm</text>
+    <text x="864" y="505" text-anchor="end" class="sm">breedte x &rarr; oost; hoogte y &rarr; noord (153 cm)</text>
+  </svg></div>
+
+  <h3>Alle markers</h3>
+  <p>De <b>ArUco-nummer</b> is wat de software gebruikt. De <b>letter</b> is een voorstel voor mensen (A = dock, B t/m K = 1 t/m 10, in de volgorde van de tabel) en komt niet in de software. Alle markers: zwart vierkant 10 cm, middelpunt op 10 cm hoogte, woordenboek DICT_4X4_50.</p>
+  <div class="scroll"><table class="t-wide">
+    <thead><tr><th>Naam</th><th class="num">ArUco</th><th>Label</th><th class="num">x (cm)</th><th class="num">y (cm)</th><th>Oppervlak</th><th>Kijkt naar</th><th class="num">Hoogte midden</th><th class="num">Grootte</th></tr></thead>
+    <tbody>
+      <tr><td><b>A</b></td><td class="num">0</td><td>Hek oost, achter dock</td><td class="num">278</td><td class="num">24</td><td>binnenkant oosthek</td><td>west (180&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>B</b></td><td class="num">1</td><td>Hek west, zuidelijk</td><td class="num">0</td><td class="num">60</td><td>binnenkant westhek</td><td>oost (0&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>C</b></td><td class="num">2</td><td>Hek west, noordelijk</td><td class="num">0</td><td class="num">80</td><td>binnenkant westhek</td><td>oost (0&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>D</b></td><td class="num">3</td><td>Hok west, zuidelijk</td><td class="num">73</td><td class="num">73</td><td>buitenkant westwand hok</td><td>west (180&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>E</b></td><td class="num">4</td><td>Hok west, noordelijk</td><td class="num">73</td><td class="num">93</td><td>buitenkant westwand hok</td><td>west (180&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>F</b></td><td class="num">5</td><td>Hek noord, midden</td><td class="num">140</td><td class="num">153</td><td>binnenkant noordhek</td><td>zuid (-90&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>G</b></td><td class="num">6</td><td>Hek zuid, links</td><td class="num">140</td><td class="num">0</td><td>binnenkant zuidhek</td><td>noord (90&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>H</b></td><td class="num">7</td><td>Hek zuid, rechts</td><td class="num">160</td><td class="num">0</td><td>binnenkant zuidhek</td><td>noord (90&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>I</b></td><td class="num">8</td><td>Hek oost, boven dock</td><td class="num">278</td><td class="num">50</td><td>binnenkant oosthek</td><td>west (180&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>J</b></td><td class="num">9</td><td>Hek oost, midden</td><td class="num">278</td><td class="num">90</td><td>binnenkant oosthek</td><td>west (180&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+      <tr><td><b>K</b></td><td class="num">10</td><td>Hek oost, noordelijk</td><td class="num">278</td><td class="num">110</td><td>binnenkant oosthek</td><td>west (180&deg;)</td><td class="num">10 cm</td><td class="num">10 cm</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted" style="margin-top:8px">Plaats in cm vanaf de zuidwest-binnenhoek. Hoogte van het hok en van het dock: [ONBEKEND]; het hok moet minstens 15 cm hoog zijn voor de markers.</p>
+
+  <h3>Dekking en keuzes</h3>
+  <ul>
+    <li>Minstens 1 marker zichtbaar door te draaien: overal (100%).</li>
+    <li>Minstens 2 markers: op 90% van het veld en op de hele route naar het dock.</li>
+    <li>Dit zijn geometrische schattingen, niet getest op de robot.</li>
+    <li><b>Maakt het uit welke marker waar hangt? Ja.</b> De kaart koppelt elk ArUco-nummer aan een plek; een verwisselde marker geeft een verkeerde positie.</li>
+    <li><b>Deur- en eiermarkers:</b> nu niet nodig, want de robot gaat het hok niet in. Moet dat ooit wel, zet dan markers naast de deur (buiten en binnen) en bij de eierzone.</li>
+  </ul>
+  <div class="warn"><b>Printen.</b> Bestand <code>platform-data/markers/standaard-hok/markers-a4.pdf</code>, op 100% (niet "passend maken"). Meet na: het zwarte vierkant moet 10 cm zijn. Mat papier, vlak opgeplakt.</div>
+
+  <h3>Later voor de klant <span class="chip s-build">Nog te bouwen</span></h3>
+  <ol class="steps">
+    <li>De klant tekent het hok in de app.</li>
+    <li>De app stelt markerplekken voor. Het gereedschap <code>dev-tools/marker_coverage.py</code> rekent dit al uit, maar zit nog niet in de app.</li>
+    <li>Print een PDF met namen.</li>
+    <li>Hang de markers op.</li>
+    <li>Controleer elke marker met "Kijk 1x".</li>
+    <li>Klaar.</li>
+  </ol>
+</section>
+
+<section id="tof">
+  <h2>ToF-sensor (maandag beschikbaar)</h2>
+  <p>Welk model is gekocht: [ONBEKEND]. In het concept staat de VL53L0X.</p>
+  <p><b>Wat het platform al kan:</b> afstandsregels van de cameramodule accepteren (<code>{"type":1,"name":"DISTANCE","data":{"cm":&hellip;}}</code>), en de scan vergelijkt de afstand uit marker en foto al met de gemeten afstand. De navigatie gebruikt afstand nog niet. Het "8&times;8-raster" is maar half voorbereid.</p>
+  <div class="scroll"><table class="t-wide">
+    <thead><tr><th>Optie</th><th>Inspanning</th><th>Wat moet er gebeuren</th></tr></thead>
+    <tbody>
+      <tr><td><b>a)</b> VL53L0X / L1X (één zone) op de XIAO via I2C</td><td>klein tot middel</td><td>Firmware van de XIAO aanpassen en de XIAO opnieuw flashen (niet de Bittle). Platform blijft gelijk. Pins op de XIAO: [ONBEKEND], controleer de Seeed-pinout.</td></tr>
+      <tr><td><b>b)</b> VL53L5CX 8&times;8 op de XIAO</td><td>groot</td><td>Veel meer werk in firmware en platform.</td></tr>
+      <tr><td><b>c)</b> Op de BiBoard</td><td>riskant</td><td>Vraagt eigen Bittle-firmware. Vermijden.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Wat levert het op</h3>
+  <ul>
+    <li>Smallere bundel dan de SRF05, beter voor de scan.</li>
+    <li>Een eindafstand bij het dokken.</li>
+    <li>Stoppen bij een obstakel (hiervoor is nieuwe navigatiecode nodig).</li>
+  </ul>
+  <p><b>Nodig voor de POC?</b> Nee. Handig voor meer precisie bij het dokken, daarna.</p>
+</section>
+
+<section id="afschrikken">
+  <h2>Afschrikken</h2>
+  <div class="grid2">
+    <div>
+      <h3 style="margin-top:0">Geluid</h3>
+      <p>Via de buzzer van de robot: <code>b &lt;toon&gt; &lt;duur&gt;</code>, volume <code>b 0-10</code>, <code>u</code> = miauw. Hoe hard dit is: [ONBEKEND], meten. Luider kan met een speaker bij de laptop of in het hok, of met de XIAO en een I2S-versterker.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Sproeier</h3>
+      <p>Servo op een vrij BiBoard-kanaal: joint 1 (pin 14) met <code>m 1 &lt;hoek&gt;</code>. Dit is afgeleid uit de firmwarecode en <b>niet getest</b>; stroomverbruik [ONBEKEND]. Alternatief: servo op de XIAO met eigen voeding.</p>
+    </div>
+  </div>
+  <div class="warn">Stuur nooit kalibratiecommando's (<code>c</code>). De eerste test doet een mens, samen met de robotbeheerder.</div>
+</section>
+
+<section id="vos">
+  <h2>Vosherkenning</h2>
+  <p>Past er goed bij: <code>camera.py</code> leest al AI-boxen en klassenamen uit van de Vision AI V2.</p>
+  <div class="scroll"><table class="t-wide">
+    <thead><tr><th>Optie</th><th>Wat</th><th>Inspanning</th></tr></thead>
+    <tbody>
+      <tr><td><b>1. Aanbevolen start</b></td><td>SenseCraft AI "fox"-model op de camera: YOLO-World met één klasse, of een eigen YOLO via Colab, naar int8, uploaden.</td><td>1&ndash;3 dagen</td></tr>
+      <tr><td><b>2.</b> Teachable Machine</td><td>Geen gedocumenteerd pad naar de Grove Vision AI V2 (die wil alleen int8-modellen). Zou omzetten vragen.</td><td>[ONBEKEND]</td></tr>
+      <tr><td><b>3. Terugvaloptie</b></td><td>Model op de laptop, op de JPEG-beelden. Vraagt ongeveer 200+ gelabelde foto's.</td><td>3&ndash;5 dagen</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:12px"><b>Testen:</b> met een geprinte vossenfoto of speelgoedvos; controleer valse alarmen op kippen en de kat. Later een vossenbord in de simulatie.</p>
+  <ul>
+    <li><a href="https://wiki.seeedstudio.com/sensecraft-ai/tutorials/sensecraft-ai-training-object-detection/">SenseCraft AI: objectdetectie trainen</a></li>
+    <li><a href="https://wiki.seeedstudio.com/ma_deploy_yolov26/">YOLO-model uitrollen (Seeed wiki)</a></li>
+    <li><a href="https://forum.seeedstudio.com/t/grove-vision-ai-v2-how-to-upload-custom-models/276139">Forum: eigen modellen uploaden naar Grove Vision AI V2</a></li>
+  </ul>
+</section>
+
+<section id="eieren">
+  <h2>Eieren <span class="chip s-park">Geparkeerd</span></h2>
+  <p>Eieren herkennen, een grijper en het hok in lopen: niet haalbaar voor de POC. Eieren tellen kan later een bescheiden optie zijn.</p>
+</section>
+
+<section id="testdag">
+  <h2>Testdag met de robot: checklist</h2>
+  <ol class="check">
+    <li><span class="n"></span><div>Robotbeheerder is aanwezig. Veiligheidsregels uit <code>_config/veiligheid-robot.md</code> gelezen.</div></li>
+    <li><span class="n"></span><div>Batterij controleren met <code>P</code>.</div></li>
+    <li><span class="n"></span><div>Bluetooth verbinden (Chrome of Edge).</div></li>
+    <li><span class="n"></span><div>Robot in rust (<code>d</code>), dan <code>gp</code> lezen terwijl je hem met de hand naar links draait: gaat de yaw omhoog? Dit bepaalt het teken van de gyro.</div></li>
+    <li><span class="n"></span><div>5 s <code>kwkF</code> lopen en met een meetlint meten: de loopsnelheid (m/s).</div></li>
+    <li><span class="n"></span><div><code>kvtL</code> 10 s: de draaisnelheid (&deg;/s).</div></li>
+    <li><span class="n"></span><div>Beide waarden invullen bij de instellingen in Navigatie.</div></li>
+    <li><span class="n"></span><div>Camera via wifi verbinden.</div></li>
+    <li><span class="n"></span><div>"Kijk 1x" voor elke marker op 0,5 / 1 / 1,5 m.</div></li>
+    <li><span class="n"></span><div>"Zoek mijn positie".</div></li>
+    <li><span class="n"></span><div>"Naar laadstation", met een hand klaar bij Stop of Esc.</div></li>
+    <li><span class="n"></span><div>Buzzer: hoe hard is het? Meten.</div></li>
+    <li><span class="n"></span><div>Resultaten in <code>LOGBOEK.md</code> schrijven.</div></li>
+  </ol>
+</section>
+
+<section id="stappenplan">
+  <h2>Stappenplan</h2>
+  <p class="muted">Op volgorde van prioriteit.</p>
+  <ol class="plan">
+    <li><div>Markers printen en ophangen</div><span class="chip s-build">Nog te bouwen</span></li>
+    <li><div>Testdag met de robot</div><span class="chip s-test">Nog te testen op robot</span></li>
+    <li><div>Snelheden meten en instellen</div><span class="chip s-test">Nog te testen op robot</span></li>
+    <li><div>Zoektocht versnellen</div><span class="chip s-build">Nog te bouwen</span></li>
+    <li><div>ToF op de XIAO en stoppen bij het dock</div><span class="chip s-build">Nog te bouwen</span></li>
+    <li><div>Vosmodel op de camera</div><span class="chip s-build">Nog te bouwen</span></li>
+    <li><div>Geluid en sproeiservo</div><span class="chip s-build">Nog te bouwen</span></li>
+    <li><div>Patrouilleroute ("ga naar punt"): de routeplanner bestaat, de knop in de app nog niet</div><span class="chip s-build">Nog te bouwen</span></li>
+    <li><div>Marker-wizard voor klanten</div><span class="chip s-build">Nog te bouwen</span></li>
+    <li><div>Eieren</div><span class="chip s-park">Geparkeerd</span></li>
+  </ol>
+</section>
+
+<section id="eerlijk">
+  <h2>Wat werkt en wat niet</h2>
+  <div class="honest">
+    <p><b>Eerlijk overzicht.</b> Alles hieronder komt uit de simulatie; er is nog niets op de echte robot getest.</p>
+    <ul>
+      <li><b>Werkt in simulatie:</b> marker-fix ~1&ndash;5 cm nauwkeurig, dokken binnen 6 cm, kijkrichting 3&ndash;26&deg; ernaast.</li>
+      <li><b>Niets getest op de echte robot.</b></li>
+      <li>De robot viel één keer om in de simulatie tijdens een draai. Nu stopt de navigatie bij meer dan 60&deg; kanteling.</li>
+      <li>Zoeken is traag.</li>
+      <li>Teken van de gyro en echte loop- en draaisnelheden zijn onbekend.</li>
+      <li>Het installatiescript faalt op pybullet op een laptop zonder C++ build tools. Een omweg is gebruikt.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <p><b>Bronnen (repo, onder <code>t3-ux-ui/Bittle_Studio-master/Bittle_Studio-master/</code>)</b></p>
+  <ul>
+    <li><code>platform-data/maps/standaard-hok.json</code></li>
+    <li><code>docs/standaard-hok.md</code></li>
+    <li><code>docs/navigatie.md</code></li>
+    <li><code>platform-data/markers/standaard-hok/markers-a4.pdf</code></li>
+    <li><code>dev-tools/marker_coverage.py</code></li>
+    <li><code>_config/veiligheid-robot.md</code> (repo-root)</li>
+  </ul>
+  <p>Webbronnen: <a href="https://wiki.seeedstudio.com/sensecraft-ai/tutorials/sensecraft-ai-training-object-detection/">SenseCraft AI training</a>, <a href="https://wiki.seeedstudio.com/ma_deploy_yolov26/">YOLO uitrollen</a>, <a href="https://forum.seeedstudio.com/t/grove-vision-ai-v2-how-to-upload-custom-models/276139">Seeed-forum eigen modellen</a>.</p>
+  <p>Gemaakt met Claude Code (AI).</p>
+</footer>
+
+</div>
