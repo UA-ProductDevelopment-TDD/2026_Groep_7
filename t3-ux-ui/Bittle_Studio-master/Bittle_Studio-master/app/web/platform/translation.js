@@ -24,6 +24,38 @@ export const LEG_NAME = { 8: 'LV schouder', 9: 'RV schouder', 10: 'RA schouder',
 export const TWIN_SIGN = joint => (String(joint).startsWith('left') ? -1 : 1);
 
 /**
+ * Team-nul: de nulstand van de echte robot (gekalibreerd 2026-11-30): bij robothoek 0 staan bovenpoot en onderbeen gestrekt recht omlaag.
+ * De 3D-robot (URDF) heeft een andere nul: bij 0 staat het onderbeen haaks naar voren. Met "Nulstand: team-nul" aan rekenen we
+ * tussen robothoek R (de waarde die naar de servo gaat) en de hoek t van de 3D-robot. Met u = TWIN_SIGN x t (HTML-conventie):
+ *   schouder: R = -u  (R + = voet naar achter; = het oude gedrag: servo = teken van het motorplan x t, zo gemeten op de robot)
+ *   knie:     R = u + 90  (u = -90 is gestrekt; R + = onderbeen naar voor, tegengesteld aan de 3D vóór deze aanpassing).
+ * Dus t = -TWIN_SIGN x R (schouder) en t = TWIN_SIGN x (R - 90) (knie). De nek blijft ongewijzigd.
+ */
+const isKnee = joint => String(joint).includes('knee');
+export const isLegJoint = joint => /shoulder|knee/.test(String(joint));
+export const robotToTwin = (joint, robot) => (!isLegJoint(joint) ? robot : (isKnee(joint) ? TWIN_SIGN(joint) * (robot - 90) : -TWIN_SIGN(joint) * robot) + 0);
+export const twinToRobot = (joint, twin) => (!isLegJoint(joint) ? twin : (isKnee(joint) ? TWIN_SIGN(joint) * twin + 90 : -TWIN_SIGN(joint) * twin) + 0);
+/** HTML-hoek (conventie van de keyframe-tool) -> robothoek in team-nul (zelfde formule: schouder -u, knie u + 90). */
+export const htmlToRobot = (joint, html) => (isKnee(joint) ? html + 90 : -html) + 0;
+
+const NUL_KEY = 'bittle-platform.teamnul';
+/** De instelling "Nulstand: team-nul" (standaard aan, bewaard in localStorage). */
+export const teamNul = (() => {
+  let on = true;
+  const listeners = [];
+  try { if (localStorage.getItem(NUL_KEY) === '0') on = false; } catch { /* privevenster */ }
+  return {
+    get on() { return on; },
+    set(value) {
+      on = !!value;
+      try { localStorage.setItem(NUL_KEY, on ? '1' : '0'); } catch { /* privevenster */ }
+      for (const fn of listeners) fn(on);
+    },
+    subscribe(fn) { listeners.push(fn); },
+  };
+})();
+
+/**
  * Firmware-hoekgrenzen (stil geklemd, compile-time) van de Bittle: index 8-9 {-200, 80}, index 10-15 {-80, 200}, logische graden
  * t.o.v. de Petoi-nulstand. Bron: OpenCatEsp32 src, zie docs/nulpunt-en-gang.md. De I-bytes zijn bovendien -128..127 (hier +-125).
  */

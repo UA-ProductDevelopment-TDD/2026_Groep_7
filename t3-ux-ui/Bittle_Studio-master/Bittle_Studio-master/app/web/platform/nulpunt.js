@@ -52,12 +52,13 @@ export function flatPose(joint) {
 }
 /** Voorgestelde offset voor een gekozen nul: robothoek 0 moet samenvallen met die stand: 0 = teken x pose + offset. */
 export const suggestOffset = (def, joint, sign) => {
-  // team-knie: html 0 (onderbeen haaks naar voren) ligt 90 graden van team-0 (gestrekt), aan de kant waar html positief is → offset = 90 x teken.
-  // Op de robot gemeten (2026-11-30): knie + = naar voor, dus teken +1 en offset +90 (team = html + 90).
+  // team-knie: html 0 (onderbeen haaks naar voren) ligt 90 graden van team-0 (gestrekt) → offset = 90 x teken.
+  // Gemeten op de robot (2026-11-30): knie + = onderbeen naar voor (tegengesteld aan de 3D vóór de team-nul-fix), dus teken +1, offset +90
+  // (robot = html + 90; html -90 = gestrekt = robot 0). Eerdere notities hier ("knie + = naar achter", teken -1 / offset -90) waren fout.
   if (def === 'team') return joint.includes('knee') ? Math.abs(TEAM_KNEE_OFFSET) * Math.sign(sign || -1) : 0;
   return def === 'plat' ? Math.round(-sign * flatPose(joint)) : 0;
 };
-/** Team-nul: schouders 8-11 teken -1 offset 0; knieen 12-15 teken -1 offset -90 (robot = teken x html + offset). */
+/** Team-nul (robot = teken x html + offset): schouders 8-11 teken -1 offset 0 (+ = voet naar achter); knieen 12-15 teken +1 offset +90 (+ = onderbeen naar voor). Zelfde formule als htmlToRobot in translation.js. */
 export const TEAM_SIGN = -1;
 const TEAM_KNEE_OFFSET = -90;
 
@@ -204,8 +205,11 @@ export function initNulpunt(root, { robot, selectTab }) {
   ui.zeroBox.addEventListener('change', () => { state.zeroOk = ui.zeroBox.checked; persist(); });
 
   // ---- stap 6: vertaling invullen en per gewricht testen
-  // Gemeten op de robot (2026-11-30): schouder + = naar achter (teken -1), knie + = naar voor (teken +1).
-  const teamSign = joint => (joint.includes('knee') ? 1 : TEAM_SIGN);
+  // Gemeten op de robot (2026-11-30, docs/kalibratie-2026-11-30.md) en nagerekend uit het 3D-model (TWIN_SIGN, URDF): schouder + = voet naar
+  // achter (teken -1, offset 0); knie + = onderbeen naar voor (teken +1, offset +90). Dit is dezelfde formule als de weergave "Nulstand: team-nul".
+  // (Een eerdere notitie hier, "schouder + = naar voor, teken +1", kwam uit een F-test met een verkeerde knieformule en is vervallen.)
+  // De +10-test hierboven stuurt een VERTAALDE hoek; controleer richtingen rechtstreeks in de tab Servo-montage.
+  const teamSign = joint => (String(joint).includes('knee') ? 1 : -1);
   const fillLabel = () => `Vul vertaling voor '${state.def === 'team' ? 'team-nul' : state.def === 'plat' ? 'plat gestrekt' : 'Petoi-standaard'}'`;
   ui.fillButton = button('', () => {
     const team = state.def === 'team', signOf = joint => (team ? teamSign(joint) : vertaling.get(joint).sign);
@@ -307,7 +311,7 @@ export function initNulpunt(root, { robot, selectTab }) {
       h('div', { class: 'row' }, button('Zet alle gewrichten op 0', allZero, { class: 'primary' })), ui.zeroNote,
       h('label', { class: 'check rt-check' }, ui.zeroBox, ' De poten staan plat gestrekt / zoals gekozen'),
       h('p', { class: 'note', text: 'Controleren met kup of een kale d kan, maar die bewegen naar een firmwarehouding (rust/balans): bij een nieuwe nulstand [ONBEKEND tot bevestigd] niet doen.' })),
-    card(6, 'Vertaling voor de Gang-maker', 'De HTML-tool rekent 0° = bovenpoot omlaag, onderbeen naar voren. De knop stelt offsets voor zodat robot-0 de gekozen nulstand wordt (robothoek = teken × hoek + offset). Voor team-nul vult de knop teken −1 in, offset 0 op de schouders (8-11) en offset −90 op de knieën (12-15): robot = −html − 90 op de knie. Bij de andere keuzes blijft het teken +1 met ⚠️. Test elk gewricht: de echte servorichting is [ONBEKEND].',
+    card(6, 'Vertaling voor de Gang-maker', 'De HTML-tool rekent 0° = bovenpoot omlaag, onderbeen naar voren. De knop stelt offsets voor zodat robot-0 de gekozen nulstand wordt (robothoek = teken × hoek + offset). Voor team-nul vult de knop teken −1 en offset 0 in op de schouders (8-11), en teken +1 en offset +90 op de knieën (12-15): robot = −html (schouder) en robot = html + 90 (knie); gemeten: schouder + = voet naar achter, knie + = onderbeen naar voor. Bij de andere keuzes blijft het teken +1 met ⚠️. Test elk gewricht: de echte servorichting is [ONBEKEND].',
       ui.fillButton,
       h('div', { class: 'row' }, ui.testJoint, button('Test één gewricht +10°', testJoint, { class: 'primary', title: 'Zet alleen dit gewricht kort op HTML +10° en daarna terug op 0°' }),
         button('Klopt', jointOk), button('Draait verkeerd → teken omkeren', flipSign, { class: 'danger' })), ui.testNote,

@@ -18,6 +18,7 @@ import { initFox } from './fox.js';
 import { initRobotTest } from './robottest.js';
 import { initNulpunt } from './nulpunt.js';
 import { initServoMontage } from './servo-montage.js';
+import { teamNul, isLegJoint, robotToTwin } from './translation.js';
 
 const twin = createTwin($('#twinView'), $('#twinOverlay'));
 const robot = createRobot();
@@ -32,13 +33,24 @@ function manualPose(pose) {
   if (following()) robot.sendPose(pose);
 }
 
+/** Skill plans come from the server as 3D joint angles through the motor layout (servo = angle x sign + offset). With "Nulstand: team-nul" on,
+ *  the real robot gets those servo angles as robot angles, so the 3D robot shows robotToTwin(servo angle) to look like the real one. */
+function planForTeamNul(plan) {
+  if (!teamNul.on || !robot.layout) return plan;
+  const convert = pose => Object.fromEntries(Object.entries(pose).map(([joint, angle]) => {
+    const entry = robot.layout[joint];
+    return [joint, entry && isLegJoint(joint) ? robotToTwin(joint, angle * entry.sign + entry.offset) : angle];
+  }));
+  return { ...plan, segments: plan.segments.map(([seconds, pose]) => [seconds, convert(pose)]) };
+}
+
 /** A Petoi command: the robot plays it itself (when connected), the 3D robot shows the same skill. */
 async function playSkill(command, label) {
   if (robot.mirroring) await robot.stopReading();
   if (robot.connected) await robot.command(command);
   try {
     const plan = await api(`/api/skill?command=${encodeURIComponent(command)}&model=${model}`);
-    twin.play(plan, { onPose: pose => control.showPose(pose) });
+    twin.play(planForTeamNul(plan), { onPose: pose => control.showPose(pose) });
     $('#twinInfo').textContent = `${label}${plan.loop_from !== null ? ' · loopt tot Stop' : ''}`;
   } catch {
     $('#twinInfo').textContent = `${label} (alleen op de echte robot)`;
@@ -177,6 +189,8 @@ async function chooseModel(id) {
     $('#twinOverlay').classList.add('error');
   }
   robot.setLayout(motors.modelChanged());
+  // Team-nul: de 3D-robot start bij robothoek 0 (poten gestrekt omlaag), zoals de gekalibreerde robot.
+  if (teamNul.on) twin.setPose(Object.fromEntries(Object.keys(twin.pose()).map(joint => [joint, robotToTwin(joint, 0)])));
   control.setLimits(twin.limits());
   control.showPose(twin.pose());
   $('#twinInfo').textContent = entry.description;

@@ -1,6 +1,7 @@
 // The real robot: the Bluetooth/USB link of Bittle Link (OpenCat protocol), plus the motor layout that turns the
 // 3D robot's joint angles into servo angles and back: servo = joint x direction + zero offset.
 import { createLink } from '/web/bittle-link/link.js';
+import { teamNul, isLegJoint, twinToRobot, robotToTwin } from './translation.js';
 
 const SEND_EVERY_MS = 50;  // at most 20 poses a second: Bluetooth carries about that many 20-byte packets
 
@@ -11,13 +12,17 @@ export function createRobot() {
   let mirror = false;        // true while the robot's real joint angles drive the 3D robot
   const listeners = { pose: [] };
 
+  // Met "Nulstand: team-nul" aan (translation.js) gaan de pootgewrichten via de team-nul-formule (robothoek = servohoek); het motorplan
+  // geeft dan alleen het servonummer (teken en nulpunt van het motorplan tellen voor de poten niet mee). De nek blijft via het motorplan.
   const toServo = (joint, angle) => {
     const entry = layout?.[joint];
-    return entry ? Math.max(-125, Math.min(125, Math.round(angle * entry.sign + entry.offset))) : null;
+    if (!entry) return null;
+    const value = teamNul.on && isLegJoint(joint) ? twinToRobot(joint, angle) : angle * entry.sign + entry.offset;
+    return Math.max(-125, Math.min(125, Math.round(value)));
   };
   const toJoint = (joint, servoAngle) => {
     const entry = layout[joint];
-    return (servoAngle - entry.offset) / entry.sign;
+    return teamNul.on && isLegJoint(joint) ? robotToTwin(joint, servoAngle) : (servoAngle - entry.offset) / entry.sign;
   };
 
   /** Send a pose (joint degrees) as one binary I packet; poses that come faster than the link replace each other. */

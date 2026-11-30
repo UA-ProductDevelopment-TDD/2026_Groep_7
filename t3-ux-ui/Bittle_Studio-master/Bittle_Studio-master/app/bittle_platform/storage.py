@@ -129,7 +129,8 @@ def validate_gait(raw, name):
         diagonal = tegen.get('diagonal', 'A')
         if diagonal not in ('A', 'B'):
             raise ValueError(f'{where}: diagonaal moet A of B zijn')
-        html = variant.get('conv') == 'html'   # hoeken in de conventie van dev-tools/poten-keyframes.html (ruimer bereik)
+        conv = variant.get('conv')
+        html = conv in ('html', 'robot')   # 'html': hoeken van dev-tools/poten-keyframes.html; 'robot': robothoeken (team-nul); beide met ruimer bereik en eigen grenzen
         frames = []
         for k, key in enumerate(keyframes):
             spot = f'{where} stand {k + 1}'
@@ -141,7 +142,7 @@ def validate_gait(raw, name):
                 'tegenfase': {'enabled': bool(tegen.get('enabled', False)), 'diagonal': diagonal},
                 'keyframes': frames}
         if html:
-            item['conv'] = 'html'
+            item['conv'] = conv
             item['source'] = str(variant.get('source') or '')[:200]
             cycle = variant.get('cycleSeconds')
             if isinstance(cycle, (int, float)) and not isinstance(cycle, bool):

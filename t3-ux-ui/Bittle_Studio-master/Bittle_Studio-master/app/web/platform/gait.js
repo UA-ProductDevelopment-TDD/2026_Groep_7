@@ -5,7 +5,7 @@
 // De software stuurt alleen naar de robot op een klik, en pas na het vinkje "Robot staat vrij van de grond".
 // Geen kalibratiecommando's hier. Stop = de bestaande stop van de link (kbalance).
 import { h, clear, toast, api, round, JOINT_NAMES } from './ui.js';
-import { vertaling, SERVO_JOINT, TWIN_SIGN, LEG_NAME, SERVO_OF, TRANSLATION_JOINTS, firmwareRange, servosOffQuiet } from './translation.js';
+import { vertaling, SERVO_JOINT, TWIN_SIGN, LEG_NAME, SERVO_OF, TRANSLATION_JOINTS, firmwareRange, servosOffQuiet, robotToTwin, twinToRobot, htmlToRobot } from './translation.js';
 
 // ---- Rekenwerk (zonder DOM, los te testen) ------------------------------------------------------------------------
 
@@ -96,7 +96,7 @@ export function combineVariants(items, frames, limits) {
       round(clampJoint(limits, joint, items.reduce((sum, item, k) => sum + item.weight * samples[k][i][joint], 0) / total), 1)])),
   }));
   const first = items[0].variant;
-  const extra = isHtml(first) ? { conv: 'html', source: 'gecombineerd', limits: first.limits || {}, ...(first.cycleSeconds ? { cycleSeconds: first.cycleSeconds } : {}) } : {};
+  const extra = hasOwnLimits(first) ? { conv: first.conv, source: 'gecombineerd', limits: first.limits || {}, ...(first.cycleSeconds ? { cycleSeconds: first.cycleSeconds } : {}) } : {};
   return { name: 'gecombineerd', tegenfase: { enabled: false, diagonal: 'A' }, keyframes, ...extra };
 }
 
@@ -125,7 +125,7 @@ export function buildSkill(frames, layout, toServo, hz) {
 /** Maakt van willekeurige (geïmporteerde) data een geldige variant; ontbrekende hoeken worden 0. */
 export function cleanVariant(raw, index = 0) {
   const num = (value, fallback) => (Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value) : fallback);
-  const html = raw?.conv === 'html', max = html ? 360 : 180;
+  const conv = raw?.conv === 'robot' ? 'robot' : raw?.conv === 'html' ? 'html' : null, html = !!conv, max = html ? 360 : 180;
   const keyframes = (Array.isArray(raw?.keyframes) ? raw.keyframes : []).slice(0, 60).map(key => ({
     phase: round(Math.min(99.99, Math.max(0, num(key?.phase, 0))), 2),
     angles: Object.fromEntries(GAIT_JOINTS.map(joint => [joint, round(Math.min(max, Math.max(-max, num(key?.angles?.[joint], 0))), 1)])),
@@ -133,7 +133,7 @@ export function cleanVariant(raw, index = 0) {
   const variant = { name: String(raw?.name || `variant ${index + 1}`).slice(0, 60), keyframes,
     tegenfase: { enabled: !!raw?.tegenfase?.enabled, diagonal: raw?.tegenfase?.diagonal === 'B' ? 'B' : 'A' } };
   if (html) {
-    variant.conv = 'html';
+    variant.conv = conv;
     variant.source = String(raw.source || '').slice(0, 200);
     if (num(raw.cycleSeconds, 0) > 0) variant.cycleSeconds = round(num(raw.cycleSeconds, 0), 2);
     variant.limits = {};
@@ -147,8 +147,11 @@ export function cleanVariant(raw, index = 0) {
 // ---- Hoekconventies en import uit de HTML-tool (zonder DOM, los te testen) -----------------------------------------------
 /** conv 'html' = hoeken in de conventie van dev-tools/poten-keyframes.html (0 = bovenpoot omlaag); anders hoeken van de 3D-robot. */
 export const isHtml = variant => variant?.conv === 'html';
+/** conv 'robot' = ROBOThoeken in team-nul (0 = poten gestrekt omlaag): gaan zonder vertaling direct naar de servo's, geklemd op de firmwaregrenzen. */
+export const isRobot = variant => variant?.conv === 'robot';
+const hasOwnLimits = variant => isHtml(variant) || isRobot(variant);
 /** Grenzen van een HTML-variant per gewricht (uit het bestand; anders +-200 zoals de HTML-tool zelf). */
-export const htmlLimits = variant => Object.fromEntries(GAIT_JOINTS.map(joint => [joint, variant.limits?.[joint] || [-200, 200]]));
+export const htmlLimits = variant => Object.fromEntries(GAIT_JOINTS.map(joint => [joint, variant.limits?.[joint] || (isRobot(variant) ? firmwareRange(SERVO_OF[joint]) : [-200, 200])]));
 
 /**
  * Een pose in de conventie van de variant -> hoeken van de 3D-robot (alleen voor de preview), geklemd op diens limieten.
@@ -156,10 +159,11 @@ export const htmlLimits = variant => Object.fromEntries(GAIT_JOINTS.map(joint =>
  * Geeft {pose, clipped: [gewrichten waarvan de preview afwijkt]}.
  */
 export function poseToTwin(variant, pose, twinLimits) {
-  if (!isHtml(variant)) return { pose, clipped: [] };
+  if (!hasOwnLimits(variant)) return { pose, clipped: [] };
   const out = {}, clipped = [];
   for (const joint of GAIT_JOINTS) {
-    const wanted = TWIN_SIGN(joint) * (pose[joint] ?? 0), value = clampJoint(twinLimits || {}, joint, wanted);
+    // robot: team-nul-formule (translation.js); html: alleen het linkse teken. Beide geven de hoek van de 3D-robot.
+    const wanted = isRobot(variant) ? robotToTwin(joint, pose[joint] ?? 0) : TWIN_SIGN(joint) * (pose[joint] ?? 0), value = clampJoint(twinLimits || {}, joint, wanted);
     if (Math.abs(value - wanted) > 1e-6) clipped.push(joint);
     out[joint] = value;
   }
@@ -167,7 +171,8 @@ export function poseToTwin(variant, pose, twinLimits) {
 }
 /** Omgekeerd: een pose van de 3D-robot (bij het opnemen van een stand) naar de conventie van de variant. */
 export function poseFromTwin(variant, pose) {
-  if (!isHtml(variant)) return pose;
+  if (!hasOwnLimits(variant)) return pose;
+  if (isRobot(variant)) return Object.fromEntries(GAIT_JOINTS.map(joint => [joint, round(twinToRobot(joint, pose[joint] ?? 0), 1)]));
   return Object.fromEntries(GAIT_JOINTS.map(joint => [joint, round(TWIN_SIGN(joint) * (pose[joint] ?? 0), 1)]));
 }
 
@@ -237,6 +242,32 @@ export function rippleVariant() {
   return variant;
 }
 
+/**
+ * Gang 2 (team-nul): dezelfde beweging als voorbeeld F, maar in ROBOThoeken (conv 'robot'): schouder = -html, knie = html + 90
+ * (translation.js htmlToRobot), geklemd op de firmwaregrenzen (servo 8-9: -200..80, 10-15: -80..200) en +-125 (I-pakket).
+ * Er gebeurt daarna GEEN vertaling meer. Geeft {variant, clipped: [{frame (1-based), joint, from, to}]}.
+ */
+export function gang2Variant() {
+  const base = rippleVariant(), limits = {}, clipped = [];
+  for (const joint of GAIT_JOINTS) limits[joint] = firmwareRange(SERVO_OF[joint]);
+  const keyframes = base.keyframes.map((key, index) => ({
+    phase: key.phase,
+    angles: Object.fromEntries(GAIT_JOINTS.map(joint => {
+      const wanted = round(htmlToRobot(joint, key.angles[joint]), 1), [lo, hi] = limits[joint], value = Math.min(hi, Math.max(lo, wanted));
+      if (value !== wanted) clipped.push({ frame: index + 1, joint, from: wanted, to: value });
+      return [joint, value];
+    })),
+  }));
+  const variant = { name: 'Gang 2 (team-nul)', conv: 'robot', cycleSeconds: base.cycleSeconds, keyframes, limits, tegenfase: { enabled: false, diagonal: 'A' },
+    source: 'Voorbeeld F in robothoeken (team-nul): schouder = -html, knie = html + 90; geklemd op firmwaregrenzen en +-125. Niet getest op een echte robot.' };
+  const framesOf = joint => [...new Set(clipped.filter(item => item.joint === joint).map(item => item.frame))].join(', ');
+  const joints = [...new Set(clipped.map(item => item.joint))];
+  variant._note = clipped.length
+    ? `Gang 2: ${clipped.length} hoek${clipped.length === 1 ? '' : 'en'} afgekapt op de firmwaregrens: ${joints.map(joint => `${shortName(joint)} (frame ${framesOf(joint)})`).join('; ')}.`
+    : '';
+  return { variant, clipped };
+}
+
 // ---- Tabblad ------------------------------------------------------------------------------------------------------
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -260,12 +291,13 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
   function newVariant(name) { return { name, keyframes: [], tegenfase: { enabled: false, diagonal: 'A' } }; }
   const variant = () => variants[active];
   const twinLimits = () => twin.limits();
-  const limitsOf = item => (isHtml(item) ? htmlLimits(item) : twin.limits());   // grenzen in de conventie van de variant
+  const limitsOf = item => (hasOwnLimits(item) ? htmlLimits(item) : twin.limits());   // grenzen in de conventie van de variant
   const limits = () => limitsOf(variant());
   /** Pose van de variant -> 3D-robot (HTML-conventie omgezet, geklemd op de limieten van de 3D-robot). Alleen voor de preview. */
   const toTwin = (frame, item = variant()) => poseToTwin(item, frame, twinLimits()).pose;
   /** Naar de echte robot: HTML-varianten gaan door de vertaaltabel en de klem; 3D-robot-varianten door het motorplan (Motoren). */
   function sendToRobot(item, frame) {
+    if (isRobot(item)) return robot.sendPose(frame, { direct: true });   // al robothoeken (team-nul): geen vertaling
     if (!isHtml(item)) return robot.sendPose(frame);
     robot.sendPose(Object.fromEntries(GAIT_JOINTS.map(joint => [joint, vertaling.toRobot(joint, frame[joint], twinLimits()).value])), { direct: true });
   }
@@ -330,7 +362,7 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
   function renderVariants() {
     clear(variantList, variants.map((item, index) => h('li', { class: index === active ? 'current' : '' },
       h('label', { class: 'check' }, h('input', { type: 'radio', name: 'gaitVariant', checked: index === active, onchange: () => { active = index; render(); } }),
-        h('span', { text: item.name }), h('small', { class: 'note', text: ` ${item.keyframes.length} stand${item.keyframes.length === 1 ? '' : 'en'}${isHtml(item) ? ' · HTML-conventie' : ''}` })))));
+        h('span', { text: item.name }), h('small', { class: 'note', text: ` ${item.keyframes.length} stand${item.keyframes.length === 1 ? '' : 'en'}${isHtml(item) ? ' · HTML-conventie' : isRobot(item) ? ' · robothoeken (team-nul)' : ''}` })))));
     clear(combineBox, variants.map(item => {
       const entry = weights.get(item) || { on: false, weight: 1 };
       weights.set(item, entry);
@@ -360,7 +392,7 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
   function combine() {
     try {
       const items = variants.filter(item => weights.get(item)?.on).map(item => ({ variant: item, weight: weights.get(item).weight }));
-      if (new Set(items.map(item => isHtml(item.variant))).size > 1) throw new Error('Combineer geen varianten met verschillende hoekconventie (HTML en 3D-robot).');
+      if (new Set(items.map(item => item.variant.conv || '3d')).size > 1) throw new Error('Combineer geen varianten met verschillende hoekconventie (HTML, robothoeken en 3D-robot).');
       const made = combineVariants(items, settings.frames, limitsOf(items[0]?.variant));
       addVariant(made);
       toast(`Variant "gecombineerd" gemaakt uit ${items.length} varianten (${settings.frames} frames).`);
@@ -385,7 +417,7 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
   const sortKeys = () => { variant().keyframes.sort((a, b) => a.phase - b.phase); mark(); render(); };
 
   function renderTable() {
-    const v = variant(), joints = recordedJoints(v), range = isHtml(v) ? 360 : 180;
+    const v = variant(), joints = recordedJoints(v), range = hasOwnLimits(v) ? 360 : 180;
     if (!v.keyframes.length) return clear(tableBox, h('p', { class: 'note', text: 'Nog geen standen. Zet de robot (of de schuiven bij Besturen) in een stand en klik op "Neem huidige stand".' }));
     const head = h('tr', null, h('th', { text: 'Fase %' }), joints.map(joint => h('th', { text: shortName(joint), title: JOINT_NAMES[joint] })), h('th'));
     const rows = v.keyframes.map((key, index) => {
@@ -457,17 +489,18 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
   /** Meldt per gewricht wat de klem afkapt (robot) en wat de 3D-preview afwijkt (limieten van de 3D-robot). Alleen HTML-varianten. */
   function renderClip(frames) {
     const item = variant();
-    if (!isHtml(item) || !frames.length) { clipBox.textContent = ''; clipBox.className = 'note'; return; }
+    if (!hasOwnLimits(item) || !frames.length) { clipBox.textContent = ''; clipBox.className = 'note'; return; }
     const robotClip = new Set(), previewClip = new Set();
     for (const frame of frames) {
-      for (const joint of GAIT_JOINTS) if (vertaling.toRobot(joint, frame[joint], twinLimits()).clipped) robotClip.add(shortName(joint));
+      if (!isRobot(item)) for (const joint of GAIT_JOINTS) if (vertaling.toRobot(joint, frame[joint], twinLimits()).clipped) robotClip.add(shortName(joint));
       for (const joint of poseToTwin(item, frame, twinLimits()).clipped) previewClip.add(shortName(joint));
     }
     const parts = [];
     if (robotClip.size) parts.push(`Robot: de klem kapt hoeken af bij ${[...robotClip].join(', ')} (firmwaregrenzen, bytebereik${vertaling.twinClamp ? ' en limieten van de 3D-robot' : ''}); de beweging op de robot wijkt dan af.`);
     if (previewClip.size) parts.push(`3D-preview: buiten de limieten van het gekozen 3D-model bij ${[...previewClip].join(', ')}; de preview is daar geklemd en toont dus niet precies wat de robot krijgt.`);
+    if (isRobot(item) && item._note) parts.unshift(item._note);
     clipBox.className = parts.length ? 'note error-text' : 'note';
-    clipBox.textContent = parts.length ? parts.join(' ') : 'HTML-variant: alle hoeken blijven binnen de grenzen van de robot en de 3D-preview.';
+    clipBox.textContent = parts.length ? parts.join(' ') : (isRobot(item) ? 'Robothoeken (team-nul): geen vertaling meer; alle hoeken blijven binnen de grenzen van de robot en de 3D-preview.' : 'HTML-variant: alle hoeken blijven binnen de grenzen van de robot en de 3D-preview.');
   }
 
   // --- de echte robot lezen (zelfde acties als het tabblad Bewegingen); servo's worden slap, dus eerst het vinkje
@@ -544,7 +577,8 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     try {
       const hz = Math.min(20, settings.fps);
       const item = variant();
-      const toServo = isHtml(item) ? (joint, value) => vertaling.toRobot(joint, value, twinLimits()).value : robot.toServo;   // HTML: vertaling + klem
+      const toServo = isRobot(item) ? (joint, value) => Math.max(-125, Math.min(125, Math.round(value)))   // robothoeken: direct
+        : isHtml(item) ? (joint, value) => vertaling.toRobot(joint, value, twinLimits()).value : robot.toServo;   // HTML: vertaling + klem
       const data = buildSkill(frames, robot.layout, toServo, hz);
       if (robot.mirroring) await robot.stopReading();
       stopLive(); twin.stop();
@@ -633,6 +667,13 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     info.textContent = `Variant "${made.name}": ${made.keyframes.length} standen, cyclus ${made.cycleSeconds ?? '?'} s, HTML-hoekconventie. Naar de robot gaat dit via de tabel "Vertaling naar robothoeken" hieronder${vertaling.confirmed ? '' : ' (nog niet bevestigd)'}.`;
     toast(`Variant "${made.name}" geïmporteerd.`);
   }
+  function addGang2() {
+    if (variants.length >= 20) return toast('Hoogstens 20 varianten.', true);
+    const { variant: made } = gang2Variant();
+    addVariant(made);
+    info.textContent = `Variant "${made.name}": ${made.keyframes.length} standen, cyclus ${made.cycleSeconds} s, robothoeken (team-nul, 0 = poten gestrekt omlaag). Er gebeurt geen vertaling meer. ${made._note}`;
+    toast(`Variant "${made.name}" toegevoegd.${made._note ? ' ' + made._note : ''}`, !!made._note);
+  }
   function importText(text, name) {
     try { addImported(importKeyframes(JSON.parse(text), name)); } catch (error) { toast(`Importeren lukt niet: ${error.message}`, true); }
   }
@@ -710,7 +751,8 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     h('div', { class: 'row' },
       mkButton('Importeer uit Poten-keyframes (JSON)', () => kfInput.click(), { class: 'primary', title: 'Bestand van de tool dev-tools/poten-keyframes.html (knop Download): wordt een nieuwe variant' }), kfInput,
       mkButton('Importeer geplakte JSON', () => { if (pasteBox.value.trim()) importText(pasteBox.value, 'geplakt'); else toast('Plak eerst de JSON in het veld.', true); }),
-      mkButton('Voorbeeld F: Golf overlappend', () => addImported(rippleVariant()), { title: 'Ingebouwd: de 16 keyframes van voorbeeld F uit de Poten-keyframes-tool (standaardmaten)' })),
+      mkButton('Voorbeeld F: Golf overlappend', () => addImported(rippleVariant()), { title: 'Ingebouwd: de 16 keyframes van voorbeeld F uit de Poten-keyframes-tool (standaardmaten)' }),
+      mkButton('Gang 2 (team-nul)', addGang2, { title: 'Ingebouwd: dezelfde beweging als F, opgeslagen in robothoeken (team-nul), geklemd op de firmwaregrenzen; geen vertaling meer' })),
     pasteBox,
     h('p', { class: 'note', text: 'Een import wordt een nieuwe variant in de HTML-hoekconventie (0° = bovenpoot recht omlaag, onderbeen haaks naar voren; positief = voet naar voren). De fase volgt uit de duur van de keyframes. De 3D-preview rekent dit om naar de hoeken van de 3D-robot; naar de echte robot gaat het via de vertaaltabel.' }),
     h('h3', { text: 'Standen opnemen' }),
