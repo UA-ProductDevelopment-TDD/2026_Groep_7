@@ -12,8 +12,8 @@ from engine import asset_url
 DESCRIPTIONS = {
     'stock': ('Bittle (standaard)', 'Bittle X zoals geleverd: alle knieën naar achter.'),
     'crab': ('Krabpoten', 'Langere poten, voorknieën naar voor en achterknieën naar achter, 15° naar buiten.'),
-    'try2': ('Nieuwe bovenpoot Try 2', 'Bovenpoot Try 2 van het hardwareteam: schouder-knie 60,3 mm i.p.v. 50 mm (gemeten uit de STL). '
-             'Knieën naar achter. Montagerichting en massa [ONBEKEND], zie docs/nieuwe-poten.md.'),
+    'try2': ('Nieuwe bovenpoot Try 2', 'Bovenpoot Try 2 van het hardwareteam: balk + opzetstuk (assembly-STL), schouder-knie 95,1 mm i.p.v. 50 mm (tipmiddens, aanname). '
+             'Knieën naar achter. Kniesservo (P2S), montagerichting en massa [ONBEKEND], zie docs/nieuwe-poten.md.'),
     'try3': ('Nieuwe bovenpoot Try 3', 'Bovenpoot Try 3 van het hardwareteam: schouder-knie 59,8 mm i.p.v. 50 mm (gemeten uit de STL). '
              'Knieën naar achter. Montagerichting en massa [ONBEKEND], zie docs/nieuwe-poten.md.'),
 }

@@ -199,3 +199,62 @@ async function boot() {
 }
 
 boot().catch(error => toast(error.message, true));
+
+// Versleepbare kolomscheiders (kaart | midden | paneel); breedtes in localStorage, dubbelklik = standaard.
+(function setupColumnResizers() {
+  const layout = document.querySelector('.layout');
+  if (!layout) return;
+  const KEY = 'bittle-platform-cols', MIN_A = 260, MIN_B = 260, MIN_C = 340;
+  const cols = {};
+  const load = () => { try { Object.assign(cols, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* geen opslag */ } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cols)); } catch (e) { /* geen opslag */ } };
+  const narrow = () => window.matchMedia('(max-width: 760px)').matches;
+  const wide = () => !window.matchMedia('(max-width: 1250px)').matches;
+  const apply = () => {
+    for (const k of ['colA', 'colC']) {
+      if (cols[k] && !narrow() && (k === 'colC' || wide())) layout.style.setProperty('--' + k, cols[k] + 'px');
+      else layout.style.removeProperty('--' + k);
+    }
+  };
+  const poke = () => window.dispatchEvent(new Event('resize'));
+  const handles = [];
+  const place = () => {
+    const r = layout.getBoundingClientRect();
+    const map = layout.querySelector('.map-card').getBoundingClientRect();
+    const side = layout.querySelector('.side').getBoundingClientRect();
+    const mid = layout.querySelector('.camera-card').getBoundingClientRect();
+    handles[0].style.left = ((map.right + mid.left) / 2 - r.left) + 'px';
+    handles[1].style.left = ((mid.right + side.left) / 2 - r.left) + 'px';
+    handles[0].style.display = wide() && !narrow() ? '' : 'none';
+    handles[1].style.display = narrow() ? 'none' : '';
+  };
+  const make = (key, label) => {
+    const el = document.createElement('div');
+    el.className = 'col-resizer'; el.setAttribute('role', 'separator'); el.setAttribute('aria-orientation', 'vertical'); el.title = label + ' (dubbelklik = standaard)';
+    el.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); el.setPointerCapture(ev.pointerId); el.classList.add('drag'); document.body.classList.add('col-dragging');
+      const total = layout.clientWidth - 20 - 20; // padding + twee gaps
+      const startX = ev.clientX;
+      const start = key === 'colA' ? layout.querySelector('.map-card').getBoundingClientRect().width : layout.querySelector('.side').getBoundingClientRect().width;
+      const move = e => {
+        const dx = e.clientX - startX;
+        if (key === 'colA') {
+          const cw = layout.querySelector('.side').getBoundingClientRect().width;
+          cols.colA = Math.round(Math.max(MIN_A, Math.min(start + dx, total - cw - MIN_B)));
+        } else {
+          const aw = layout.querySelector('.map-card').getBoundingClientRect().width;
+          const max = wide() ? total - aw - MIN_B : total - MIN_A;
+          cols.colC = Math.round(Math.max(MIN_C, Math.min(start - dx, max)));
+        }
+        apply(); place(); poke();
+      };
+      const up = () => { el.classList.remove('drag'); document.body.classList.remove('col-dragging'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); save(); poke(); };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('dblclick', () => { delete cols[key]; apply(); place(); save(); poke(); });
+    layout.appendChild(el); handles.push(el);
+  };
+  load(); make('colA', 'Kaart-breedte'); make('colC', 'Paneel-breedte'); apply(); place();
+  window.addEventListener('resize', () => { apply(); place(); });
+  if (window.ResizeObserver) new ResizeObserver(place).observe(layout);
+})();

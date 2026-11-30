@@ -2,50 +2,58 @@
 
 De langere bovenpoten van het hardwareteam (`t2-hw-sim`, branch `HW_POTEN_2`) zijn als robotmodel in het Platform opgenomen. Alles hieronder is gemeten uit de STL-bestanden; wat niet uit de bestanden te halen is, staat als **[ONBEKEND]**.
 
+**Stand van zaken**: Try 2 is herzien op basis van de assembly-STL (`upper_leg_try2_assembly.stl`) en een foto van de echte robot. Try 3 is **niet nagekeken**: dat model staat nog zoals in de eerste versie (gatmiddens als assen, zonder opzetstuk) en moet nog met een eigen assembly-STL herzien worden.
+
 ## Bestanden
 
 | Bestand | Wat |
 |---|---|
-| `robot-models/bittle/legs/upper_leg_try2.stl`, `upper_leg_try3.stl` | de bovenpoot (kopie van `Try_2/3_Bovenste_poot_bittle dog.STL`) |
-| `robot-models/bittle/legs/upper_leg_try2_opzet.stl`, `upper_leg_try3_opzet.stl` | het opzetstuk (kopie, niet in het model gebruikt, zie onder) |
+| `robot-models/bittle/legs/upper_leg_try2.stl`, `upper_leg_try3.stl` | de bovenpoot (balk), kopie van `Try_2/3_Bovenste_poot_bittle dog.STL` |
+| `robot-models/bittle/legs/upper_leg_try2_opzet.stl`, `upper_leg_try3_opzet.stl` | het opzetstuk (Try 2: wordt getekend; Try 3: niet in het model) |
+| `robot-models/bittle/legs/upper_leg_try2_assembly.stl` | assembly van een Try 2-poot (balk + opzetstuk), kopie van `Try_2_Bovenste_poot_bittle dog_assembly.stl`; alleen referentie |
 | `robot-models/bittle/legs/bittle-try2.urdf`, `bittle-try3.urdf` | Bittle X met de nieuwe bovenpoot op alle vier de poten |
-| `app/bittle_platform/newlegs.py` | genereert de URDF's uit de stock-URDF en de gemeten constanten; `python bittle_platform/newlegs.py` (in `app/`) schrijft ze opnieuw |
+| `app/bittle_platform/newlegs.py` | genereert de URDF's uit de stock-URDF en de gemeten constanten; `python bittle_platform/newlegs.py [try2]` (in `app/`) schrijft ze opnieuw |
 | `app/bittle_platform/models.py`, `storage.py` | modellen `try2` en `try3` naast `stock` en `crab` |
 
 Het hardwareteam-origineel blijft in `t2-hw-sim/`; deze kopieën zijn alleen voor de simulatie.
 
+## Wat de assembly-STL bevat (Try 2)
+
+Eenheid mm. De assembly bestaat uit precies **twee losse delen**: de balk (volume 5894,4 mm3, identiek aan `upper_leg_try2.stl`) en het opzetstuk (3807,7 mm3, identiek aan `upper_leg_try2_opzet.stl`). **Geen servo en geen onderbeen** erin: de kniesservo (Petoi P2S) en het onderbeen zijn dus niet uit een STL te meten. De delen liggen als sandwich tegen elkaar: het opzetstuk ligt 5,129 mm verder langs de servoas (naar buiten) en 0,085 mm verschoven langs de balk. Bij elkaar zijn ze 26,16 mm (balk) tot 29,29 mm (met opzetstuk) diep in de asrichting.
+
 ## Gemeten maten
 
-Eenheid van de STL's: millimeter. Stock-bovenpoot: `robot-models/bittle/obj/shoulder*.obj` (schaal 0,1 in de URDF = meter).
+Stock-bovenpoot: `robot-models/bittle/obj/shoulder*.obj` (schaal 0,1 in de URDF = meter), 68,4 mm lang, assen 50,0 mm uit elkaar, 9,2 mm van de uiteinden.
 
-| | Stock | Try 2 | Try 3 |
-|---|---|---|---|
-| Lengte van het onderdeel (y) | 68,4 mm | 110,08 mm | 110,08 mm |
-| Breedte x diepte (x, z) | 16 x 13 mm | 15 x 26,16 mm | 15 x 26,16 mm |
-| Schouderas naar knieas (hart-op-hart gaten) | 50,0 mm | 60,30 mm | 59,82 mm |
-| Knie-joint in de URDF (stock: 49,17 mm links, 50,10 mm rechts) | 49,17 / 50,10 | 59,47 / 60,24 | 59,00 / 59,76 |
-| Verschil met stock | | +10,3 mm | +9,8 mm |
-| Verschuiving knie langs de servo-as (z) | 0 | 21,16 mm | 21,16 mm |
-| Volume | [ONBEKEND] | 5894 mm3 | 5796 mm3 |
+| | Stock | Try 2 |
+|---|---|---|
+| Lengte balk (y) | 68,4 mm | 110,08 mm |
+| Breedte x diepte (x, z) | 16 x 13 mm | 15 x 26,16 mm (balk), 24,16 mm (opzetstuk) |
+| Uiteinden | afgerond | halfrond, straal 7,5 mm, middelpunt 7,53 mm van de tip |
+| M3-gaten (as langs z) | 50,0 mm | 60,30 mm uit elkaar (y = 24,66 en 84,96; diameter 3,41) |
+| **Schouderas naar knieas in het model** | 50,0 mm | **95,08 mm** (tipmiddens y = 7,526 en 102,604) |
+| Knie-joint in de URDF | 49,17 mm | 94,25 mm (stock-afwijking van +0,45 mm behouden) |
+| Verschuiving knie langs de servoas (z) | 0 | 21,16 mm (de plaat is Z-vormig: het schouder-uiteinde ligt op z = 0 tot 5, het knie-uiteinde op z = 21,16 tot 26,16) |
 
-Hoe gemeten: elk uiteinde heeft een rond gat van 3,41 mm diameter met de as langs z, op x = 7,5 (midden van de breedte). Gatmiddens Try 2: y = 24,66 en 84,96. Try 3: y = 25,14 en 84,96. Het onderdeel is symmetrisch rond y = 55 (marge 24,7 mm per kant), wat de gaten als aslocaties aannemelijk maakt. De stock-poot heeft de assen ook op een rond gat (hart-op-hart 50,0 mm). De knie-joint in de URDF behoudt dezelfde kleine afwijking t.o.v. het gatmidden als de stock-URDF (+0,45 mm links, +0,32 mm rechts). De knie schuift dus 10,3 mm (Try 2) of 9,8 mm (Try 3) op in het beenvlak.
+Hoe gemeten: de STL's zijn gelezen met numpy (`newlegs.read_stl`). Beide uiteinden zijn halve cirkels met straal 7,5 mm (alle punten voorbij het middelpunt liggen binnen 0,02 mm op die cirkel, balk en opzetstuk). De M3-gaten zitten op 24,66 mm van de tip, niet in het midden van het uiteinde.
 
-Het onderdeel is een schuine plaat: het schouder-uiteinde ligt op z = 0 tot 6,3 mm, het knie-uiteinde op z = 19,7 tot 26,2 mm. Beide assen blijven evenwijdig, maar het knie-uiteinde zit 21,16 mm verder langs de as. In het model verschuift de knie-joint daarom ook 21,16 mm in z. Gevolg: in de 3D-robot staan de voeten bij nulstand ruim 20 mm verder naar buiten dan bij stock.
+**Waarom 95 mm en niet 60 mm**: in de foto van de echte robot zit op de schouder een ronde tip (spiraalveer-sleuf eronder) en op het verre uiteinde de P2S-servo, die het onderbeen aandrijft. De M3-bouten op 60 mm uit elkaar zijn bevestigingsbouten (veer en klem, servo-oor), niet de aandrijfas. Een ronde tip van een hefboom hoort rond zijn draaipunt te liggen, dus is het middelpunt van elke tip als as genomen. Dit is een **aanname**, geen meting: **[ONBEKEND: de servoas van de P2S, bevestiging en afstand tot de balktip zitten in geen enkele STL. Meten op de echte poot of een P2S-STL erbij zoeken.]** Alleen de afstand tussen de tipmiddens (95,08 mm) en de M3-gaten (60,30 mm) is gemeten.
 
 ## Het opzetstuk
 
-Het opzetstuk heeft dezelfde lengte (110,08 mm), dezelfde gaatposities en dezelfde omtrek in het x-y-vlak als de bovenpoot, maar is 2 mm dunner in z (24,16 i.p.v. 26,16 mm). Het ligt ruimtelijk bijna volledig binnen het volume van de bovenpoot (op 0,5 mm-rooster: Try 2 29.794 van 30.398 voxels erbinnen, Try 3 28.245 van 28.445). Het is dus **geen verlengstuk** tussen poot en knie en voegt geen lengte toe. Het lijkt een inzetstuk of dunnere variant op dezelfde plek. Wat het in de praktijk is (kap, inzet, extra laag): **[ONBEKEND - navragen bij het hardwareteam]**. Het zit daarom niet in de URDF; de STL's staan er wel bij.
+Het opzetstuk heeft dezelfde lengte en omtrek als de balk en is 2 mm dunner. In de assembly liggen balk en opzetstuk als twee evenwijdige, Z-vormige platen naast elkaar (sandwich), 5,13 mm uit elkaar langs de servoas. Het voegt dus geen lengte toe; het is een tweede plaat die de balk aan de buitenkant afdekt of versterkt. Welke kant naar buiten wijst en waarvoor het precies dient (kap, klem voor veer en servo): **[ONBEKEND - navragen bij het hardwareteam]**. In de URDF is het een tweede `visual` op dezelfde link (alleen weergave, geen eigen botsingsvorm).
 
 ## Aannames in het model
 
 Deze keuzes zitten als constanten bovenaan `newlegs.py`:
 
-- **Welk uiteinde de schouder is**: het uiteinde bij y = 25 (z = 0 tot 6). **[ONBEKEND - na te meten op de echte poot]**
-- **Richting van de z-verschuiving**: +z van de STL wijst naar buiten (`JOG_DIRECTION = 1`; zet op -1 om om te draaien). **[ONBEKEND]**
-- **Links en rechts**: dezelfde STL, linkerpoten een halve draai om z gedraaid, rechterpoten ongespiegeld. Is de STL voor één kant getekend, dan klopt de andere kant mogelijk gespiegeld niet. **[ONBEKEND]**
-- **Binnenvlak**: de poot begint op hetzelfde z-vlak als de stock-poot (links -1,5 mm, rechts +0,64 mm).
-- **Massa en traagheid**: de stock-waarden (6 g) schaal ik met de lengteverhouding 110,08 / 68,4 (= 9,7 g); het massamiddelpunt komt uit het STL-volume. Echte massa: **[ONBEKEND - na te wegen]**.
-- **Onderbeen, knielimieten, servo-offsets en de rest van de robot** zijn ongewijzigd stock. Niet getest of het onderbeen bij elke kniehoek vrij blijft van de nieuwe bovenpoot.
+- **As = tipmiddens** (zie hierboven). Schouderas op de stock-schouderas (y = 0,38 mm), de knie 95,08 mm verder, plus 21,16 mm langs de servoas. **[ONBEKEND]**
+- **Welk uiteinde de schouder is**: het uiteinde bij y = 0 (z = 0 tot 5). **[ONBEKEND - na te meten op de echte poot]**
+- **Richting van de z-verschuiving**: +z van de STL wijst naar buiten, net als de +z van de stock-schouderlink (`JOG_DIRECTION = 1`; -1 draait om). **[ONBEKEND]**. In de foto staat de servo aan de buitenkant van het knie-uiteinde, wat hiermee klopt.
+- **Links en rechts**: de balk is spiegelsymmetrisch (x rond 7,5), dus dezelfde STL: linkerpoten een halve draai om z, rechterpoten onveranderd. Stock gebruikt aparte gespiegelde meshes; hier is dat niet nodig.
+- **Nulstand**: net als stock wijst de bovenpoot bij hoek 0 naar beneden (in de foto liggen de poten gestrekt omdat de motoren uit staan); het onderbeen staat haaks erop.
+- **Onderbeen**: ongewijzigde stock-mesh op de nieuwe knie. De stock-knielink bevat al een servoachtig blok; de echte P2S is **[ONBEKEND]** en niet apart getekend. Niet getest of het onderbeen bij elke kniehoek vrij blijft van de balk.
+- **Massa en traagheid**: de stock-waarden (6 g) schaal ik met de lengteverhouding 110,08 / 68,4 (= 9,7 g); het massamiddelpunt komt uit het STL-volume van de balk (zonder opzetstuk en servo). Echte massa: **[ONBEKEND - na te wegen]**.
 - Niet gemeten: of de STL's de uiteindelijke afdrukmaat zijn (krimp, speling).
 
 ## Kiezen
@@ -56,5 +64,6 @@ Deze keuzes zitten als constanten bovenaan `newlegs.py`:
 
 ## Controle
 
-- `python -m unittest discover -s tests -p "test_platform*.py"` in `app/`: 50 tests OK, waaronder `test_new_leg_models` (URDF en STL's worden geserveerd, knie-afstand = stock + gemeten verschil, constanten kloppen met de STL's).
-- Beide URDF's laden in PyBullet (14 joints, net als stock) en in de 3D-twin zonder fouten.
+- `python -m unittest discover -s tests -p "test_platform*.py"` in `app/`: 50 tests OK, waaronder `test_new_leg_models` (URDF en STL's worden geserveerd, knie-afstand = stock + gemeten verschil, tipmiddens liggen 7,5 mm van de tips, assembly-STL aanwezig).
+- Beide URDF's laden in PyBullet (14 joints, net als stock). Try 2 is bovendien met een zijaanzicht van één poot (balk, opzetstuk en stock-onderbeen) en een PyBullet-snapshot van de hele robot in nulstand gecontroleerd. In de 3D-twin in de browser nog niet opnieuw bekeken.
+- Try 3: niet nagekeken (zie bovenaan).

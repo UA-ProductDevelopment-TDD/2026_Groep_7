@@ -98,18 +98,24 @@
 
     <link name="left-back-shoulder-link">
       <inertial>
-        <origin xyz="0 -0.029698 0.0114" rpy="0 0 0"/>
+        <origin xyz="0 -0.046834 0.0114" rpy="0 0 0"/>
         <mass value="0.00965596"/>
         <inertia ixx="1.83394e-05" ixy="0" ixz="0" iyy="0.000166722" iyz="0" izz="1.83394e-05"/>
       </inertial>
       <visual name="left_back_shoulder">
-        <origin xyz="0.0075 0.025042 -0.0015" rpy="0 0 3.14159265"/>
+        <origin xyz="0.0075 0.007906 -0.0015" rpy="0 0 3.14159265"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
       </visual>
+      <visual name="left-back_opzet">
+        <origin xyz="0.0075 0.007821 0.003629" rpy="0 0 3.14159265"/>
+        <geometry>
+          <mesh filename="upper_leg_try2_opzet.stl" scale="0.001 0.001 0.001"/>
+        </geometry>
+      </visual>
       <collision name="left_back_shoulder_c">
-        <origin xyz="0.0075 0.025042 -0.0015" rpy="0 0 3.14159265"/>
+        <origin xyz="0.0075 0.007906 -0.0015" rpy="0 0 3.14159265"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
@@ -138,18 +144,24 @@
 
     <link name="left-front-shoulder-link">
       <inertial>
-        <origin xyz="0 -0.029698 0.0114" rpy="0 0 0"/>
+        <origin xyz="0 -0.046834 0.0114" rpy="0 0 0"/>
         <mass value="0.00965596"/>
         <inertia ixx="1.83394e-05" ixy="0" ixz="0" iyy="0.000166722" iyz="0" izz="1.83394e-05"/>
       </inertial>
       <visual name="left_front_shoulder">
-        <origin xyz="0.0075 0.025042 -0.0015" rpy="0 0 3.14159265"/>
+        <origin xyz="0.0075 0.007906 -0.0015" rpy="0 0 3.14159265"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
       </visual>
+      <visual name="left-front_opzet">
+        <origin xyz="0.0075 0.007821 0.003629" rpy="0 0 3.14159265"/>
+        <geometry>
+          <mesh filename="upper_leg_try2_opzet.stl" scale="0.001 0.001 0.001"/>
+        </geometry>
+      </visual>
       <collision name="left_front_shoulder_c">
-        <origin xyz="0.0075 0.025042 -0.0015" rpy="0 0 3.14159265"/>
+        <origin xyz="0.0075 0.007906 -0.0015" rpy="0 0 3.14159265"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
@@ -192,18 +204,24 @@
 
     <link name="right-back-shoulder-link">
       <inertial>
-        <origin xyz="0 0.029698 0.01354" rpy="0 0 0"/>
+        <origin xyz="0 0.046834 0.01354" rpy="0 0 0"/>
         <mass value="0.00965596"/>
         <inertia ixx="1.83394e-05" ixy="0" ixz="0" iyy="0.000166722" iyz="0" izz="1.83394e-05"/>
       </inertial>
       <visual name="right_back_shoulder">
-        <origin xyz="-0.0075 -0.025042 0.00064" rpy="0 0 0"/>
+        <origin xyz="-0.0075 -0.007906 0.00064" rpy="0 0 0"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
       </visual>
+      <visual name="right-back_opzet">
+        <origin xyz="-0.0075 -0.007821 0.005769" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="upper_leg_try2_opzet.stl" scale="0.001 0.001 0.001"/>
+        </geometry>
+      </visual>
       <collision name="right_back_shoulder_c">
-        <origin xyz="-0.0075 -0.025042 0.00064" rpy="0 0 0"/>
+        <origin xyz="-0.0075 -0.007906 0.00064" rpy="0 0 0"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
@@ -232,18 +250,24 @@
 
     <link name="right-front-shoulder-link">
       <inertial>
-        <origin xyz="0 0.029698 0.01354" rpy="0 0 0"/>
+        <origin xyz="0 0.046834 0.01354" rpy="0 0 0"/>
         <mass value="0.00965596"/>
         <inertia ixx="1.83394e-05" ixy="0" ixz="0" iyy="0.000166722" iyz="0" izz="1.83394e-05"/>
       </inertial>
       <visual name="right_front_shoulder">
-        <origin xyz="-0.0075 -0.025042 0.00064" rpy="0 0 0"/>
+        <origin xyz="-0.0075 -0.007906 0.00064" rpy="0 0 0"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
       </visual>
+      <visual name="right-front_opzet">
+        <origin xyz="-0.0075 -0.007821 0.005769" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="upper_leg_try2_opzet.stl" scale="0.001 0.001 0.001"/>
+        </geometry>
+      </visual>
       <collision name="right_front_shoulder_c">
-        <origin xyz="-0.0075 -0.025042 0.00064" rpy="0 0 0"/>
+        <origin xyz="-0.0075 -0.007906 0.00064" rpy="0 0 0"/>
         <geometry>
           <mesh filename="upper_leg_try2.stl" scale="0.001 0.001 0.001"/>
         </geometry>
@@ -269,7 +293,7 @@
     </joint>
 
     <joint name="left-back-knee-joint" type="revolute">
-      <origin xyz="0 -0.059474 0.02116" rpy="0 0 0"/>
+      <origin xyz="0 -0.09425 0.02116" rpy="0 0 0"/>
       <parent link="left-back-shoulder-link"/>
       <child link="left-back-knee-link"/>
       <axis xyz="0 0 1.0"/>
@@ -285,7 +309,7 @@
     </joint>
 
     <joint name="left-front-knee-joint" type="revolute">
-      <origin xyz="7e-05 -0.059474 0.02116" rpy="0 0 0"/>
+      <origin xyz="7e-05 -0.09425 0.02116" rpy="0 0 0"/>
       <parent link="left-front-shoulder-link"/>
       <child link="left-front-knee-link"/>
       <axis xyz="0 0 1.0"/>
@@ -307,7 +331,7 @@
     </joint>
 
     <joint name="right-back-knee-joint" type="revolute">
-      <origin xyz="1.5e-05 0.06024 0.025156" rpy="0 0 3.14159"/>
+      <origin xyz="1.5e-05 0.095016 0.025156" rpy="0 0 3.14159"/>
       <parent link="right-back-shoulder-link"/>
       <child link="right-back-knee-link"/>
       <axis xyz="0 0 1.0"/>
@@ -323,7 +347,7 @@
     </joint>
 
     <joint name="right-front-knee-joint" type="revolute">
-      <origin xyz="7e-05 0.06024 0.025156" rpy="0 0 3.14159"/>
+      <origin xyz="7e-05 0.095016 0.025156" rpy="0 0 3.14159"/>
       <parent link="right-front-shoulder-link"/>
       <child link="right-front-knee-link"/>
       <axis xyz="0 0 1.0"/>

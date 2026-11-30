@@ -314,6 +314,12 @@ class ServerTest(unittest.TestCase):
             measured = newlegs.measure(stl)
             self.assertAlmostEqual(measured['max'][1] - measured['min'][1], spec['length'], delta=0.05)
             self.assertAlmostEqual(measured['volume'], spec['volume'], delta=1.0)
+            if 'opzet_offset' in spec:  # Try 2: bar and opzetstuk (assembly STL) are both drawn; pivots = centres of the half-round tips
+                self.assertIn(spec['opzet'], meshes)
+                self.assertTrue((newlegs.LEGS_DIR / 'upper_leg_try2_assembly.stl').is_file())
+                self.assertAlmostEqual(newlegs.spacing(variant), spec['knee_pivot'][1] - spec['hip_pivot'][1], delta=0.01)
+                self.assertAlmostEqual(measured['max'][1] - spec['knee_pivot'][1], 7.5, delta=0.05)
+                self.assertAlmostEqual(spec['hip_pivot'][1] - measured['min'][1], 7.5, delta=0.05)
             self.assertGreater(newlegs.hole_vertices(stl, spec['hip_hole'][:2]), 10)
             self.assertGreater(newlegs.hole_vertices(stl, spec['knee_hole'][:2]), 10)
             self.assertTrue((newlegs.LEGS_DIR / spec['opzet']).is_file())

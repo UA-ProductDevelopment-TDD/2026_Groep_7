@@ -6,7 +6,16 @@ files in robot-models/bittle/legs/ are copies; the numbers below were measured f
 * the leg is 110.08 mm long (STL y), 15 mm wide (x) and 26.16 mm deep (z, along the servo axes);
 * each end has one round hole of 3.41 mm diameter with its axis along z, at x = 7.5 (the part's centre line). They are
   taken as the shoulder axis and the knee axis. Their spacing is the new shoulder-to-knee length;
-* the knee end sits `jog` mm further along z than the shoulder end (the part is a slanted plate).
+* the knee end sits `jog` mm further along z than the shoulder end (the part is a slanted plate);
+* both ends are half-round (radius 7.5 mm) around a centre 7.526 mm (shoulder end) and 7.5 mm (knee end) from the tips.
+
+Try 2 (revised with the assembly STL "Try_2_Bovenste_poot_bittle dog_assembly.stl", copied to legs/upper_leg_try2_assembly.stl):
+the assembly holds exactly the bar (upper_leg_try2.stl) and the opzetstuk (upper_leg_try2_opzet.stl) placed against each
+other as a sandwich, nothing else (no servo, no lower leg). The opzetstuk lies 5.129 mm further along the servo axis and
+0.085 mm along the bar. Both parts have half-round ends, so the pivot of the bar is taken at the centre of the half-round
+tip (shoulder end and knee end): shoulder-to-knee 95.08 mm. The M3 holes (3.41 mm, 60.3 mm apart) are bolts, not the servo
+axis. The servo (Petoi P2S) is not in any STL, so the knee axis = the centre of the knee-end tip is an assumption
+([ONBEKEND], see docs/nieuwe-poten.md). The bar and the opzetstuk are both drawn; the P2S servo is not.
 
 Not known from the files (marked [ONBEKEND] in the docs): which end is the shoulder, whether +z of the STL points
 outward on the robot, the printed mass and the stock servo-horn offsets. The choices made here are the constants below.
@@ -40,6 +49,8 @@ VARIANTS = {
         'name': 'Try 2', 'file': 'upper_leg_try2.stl', 'opzet': 'upper_leg_try2_opzet.stl',
         'length': 110.078, 'width': 15.0, 'depth': 26.157,
         'hip_hole': (7.5, 24.662, 3.5), 'knee_hole': (7.5, 84.964, 24.66),   # mm, STL frame; z = middle of the hole
+        'hip_pivot': (7.5, 7.526, 3.5), 'knee_pivot': (7.5, 102.604, 24.66),   # centres of the half-round tips (assumed axes)
+        'opzet_offset': (0.0, 0.085, 5.129),   # mm, opzetstuk relative to the bar (STL frame), from the assembly STL
         'centre_of_mass': (7.5, 54.74, 12.9), 'volume': 5894.4,              # mm, mm3
     },
     'try3': {
@@ -51,9 +62,15 @@ VARIANTS = {
 }
 
 
+def _axes(variant):
+    """(shoulder, knee) axis points in the STL frame: tip centres when known (Try 2), else the hole centres."""
+    spec = VARIANTS[variant]
+    return spec.get('hip_pivot', spec['hip_hole']), spec.get('knee_pivot', spec['knee_hole'])
+
+
 def spacing(variant):
-    """Shoulder axis to knee axis in the leg plane (mm), measured from the hole centres."""
-    hip, knee = VARIANTS[variant]['hip_hole'], VARIANTS[variant]['knee_hole']
+    """Shoulder axis to knee axis in the leg plane (mm): between the assumed axes (tip centres, or hole centres for Try 3)."""
+    hip, knee = _axes(variant)
     return math.hypot(knee[0] - hip[0], knee[1] - hip[1])
 
 
@@ -99,7 +116,7 @@ def _rpy_xyz(side, variant):
     left links. Right legs use it as it is (+y). The shoulder hole is put on the stock shoulder axis, the inside face at the
     stock mesh's inside face.
     """
-    hip = VARIANTS[variant]['hip_hole']
+    hip = _axes(variant)[0]
     hole = (0.0, STOCK_HIP_HOLE_Y if side == 'left' else -STOCK_HIP_HOLE_Y)
     z0 = STOCK_INNER_FACE_Z[side]
     if side == 'left':
@@ -123,7 +140,7 @@ def _edit_link(text, leg, variant, factor):
     block = text[start:end]
     xyz, rpy = _rpy_xyz(side, variant)
     com = np.array(VARIANTS[variant]['centre_of_mass'])
-    hip = np.array(VARIANTS[variant]['hip_hole'])
+    hip = np.array(_axes(variant)[0])
     turned = np.array([-1.0, -1.0, 1.0]) if side == 'left' else np.array([1.0, 1.0, 1.0])
     shoulder_axis = np.array([0.0, STOCK_HIP_HOLE_Y * (1 if side == 'left' else -1), STOCK_INNER_FACE_Z[side]]) / 1000.0
     com_link = turned * (com - np.array([hip[0], hip[1], 0.0])) / 1000.0 + shoulder_axis
@@ -131,6 +148,15 @@ def _edit_link(text, leg, variant, factor):
     visual_origin = f'<origin xyz="{_fmt(xyz)}" rpy="{_fmt(rpy)}"/>'
     block = re.sub(r'(<visual name="[^"]*">\s*)<origin [^>]*/>(\s*<geometry>\s*)<mesh [^>]*/>',
                    lambda m: f'{m.group(1)}{visual_origin}{m.group(2)}<mesh filename="{filename}" scale="0.001 0.001 0.001"/>', block)
+    opzet = VARIANTS[variant].get('opzet_offset')
+    if opzet is not None:
+        # the opzetstuk as a second visual on the same link: same placement, shifted by its offset in the leg's own frame
+        turn = np.array([-1.0, -1.0, 1.0]) if side == 'left' else np.array([1.0, 1.0, 1.0])
+        origin2 = [a + b / 1000.0 for a, b in zip(xyz, turn * np.array(opzet))]
+        extra = (f'<visual name="{leg}_opzet">\n        <origin xyz="{_fmt(origin2)}" rpy="{_fmt(rpy)}"/>\n'
+                 f'        <geometry>\n          <mesh filename="{VARIANTS[variant]["opzet"]}" scale="0.001 0.001 0.001"/>\n'
+                 f'        </geometry>\n      </visual>\n      ').replace('\n', '\r\n')
+        block = block.replace('<collision name=', extra + '<collision name=', 1)
     block = re.sub(r'(<collision name="[^"]*">\s*)<origin [^>]*/>(\s*<geometry>\s*)<mesh [^>]*/>',
                    lambda m: f'{m.group(1)}{visual_origin}{m.group(2)}<mesh filename="{filename}" scale="0.001 0.001 0.001"/>', block)
     block = re.sub(r'(<inertial>\s*)<origin [^>]*/>', lambda m: f'{m.group(1)}<origin xyz="{_fmt(com_link)}" rpy="0 0 0"/>', block)
