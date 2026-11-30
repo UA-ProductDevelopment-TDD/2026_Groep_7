@@ -228,3 +228,9 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .np-fig { margin: 0; }
 .np-sketch { width: 280px; max-width: 100%; height: auto; color: inherit; }
 .np-fig figcaption { font-size: 12px; opacity: .75; }
+.sm-map { max-width: 360px; margin: 8px auto; }
+.sm-top { width: 100%; height: auto; color: inherit; }
+.sm-servo { cursor: pointer; outline: none; }
+.sm-servo:focus-visible circle { stroke-width: 5; }
+.sm-number { width: 5em; }
+.sm-leg { max-width: 260px; }

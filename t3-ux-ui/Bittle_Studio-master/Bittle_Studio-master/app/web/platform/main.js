@@ -17,6 +17,7 @@ import { initNav } from './nav.js';
 import { initFox } from './fox.js';
 import { initRobotTest } from './robottest.js';
 import { initNulpunt } from './nulpunt.js';
+import { initServoMontage } from './servo-montage.js';
 
 const twin = createTwin($('#twinView'), $('#twinOverlay'));
 const robot = createRobot();
@@ -161,6 +162,8 @@ const markers = initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose(
 try { initRobotTest($('#robottestPanel'), { robot, nav, markers, scan, selectTab }); } catch (error) { console.error('Robottest', error); }
 // Nulpunt-wizard: een mens legt het nulpunt vast en vult de vertaaltabel van de Gang-maker; alle commando's na een klik en bevestiging.
 try { initNulpunt($('#nulpuntPanel'), { robot, selectTab }); } catch (error) { console.error('Nulpunt', error); }
+// Servo-montage: servo's een voor een op een hoek zetten (10-170, 90 = nulpunt) om poten los te schroeven; alleen na een klik.
+try { initServoMontage($('#servoMontagePanel'), { robot, selectTab }); } catch (error) { console.error('Servo-montage', error); }
 
 // Robot model
 async function chooseModel(id) {
