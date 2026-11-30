@@ -25,8 +25,18 @@ const signed = n => (n > 0 ? `+${n}` : String(n));
 /** Positie (x, y) van elke servo in het bovenaanzicht (voor = boven). */
 const POS = { 0: [150, 72], 8: [100, 100], 9: [200, 100], 11: [100, 210], 10: [200, 210], 12: [48, 100], 13: [252, 100], 15: [48, 210], 14: [252, 210] };
 
-/** Zijaanzicht (neus rechts) van één poot in de nulstand: bovenpoot recht omlaag, onderbeen haaks naar voren. */
-export function legSketch() {
+/** Zijaanzicht (neus rechts) van één poot in de nulstand. 'team' (standaard): bovenpoot recht omlaag, onderbeen in lijn; 'petoi': onderbeen haaks naar voren. */
+export function legSketch(def = 'team') {
+  if (def === 'team') {
+    const line = (x1, y1, x2, y2) => svg('line', { x1, y1, x2, y2, stroke: 'currentColor', 'stroke-width': 6, 'stroke-linecap': 'round' });
+    const text = (x, y, content, anchor = 'start') => svg('text', { x, y, 'font-size': 11, 'text-anchor': anchor, fill: 'currentColor' }, content);
+    return svg('svg', { viewBox: '0 0 220 160', role: 'img', class: 'np-sketch sm-leg', 'aria-label': 'Zijaanzicht van een poot in team-nul: bovenpoot recht omlaag, onderbeen in lijn (gestrekt)' },
+      svg('rect', { x: 30, y: 12, width: 120, height: 18, rx: 6, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }),
+      text(90, 25, 'lijf', 'middle'), text(210, 22, 'voor →', 'end'),
+      line(60, 30, 60, 80), line(60, 80, 60, 140),
+      svg('circle', { cx: 60, cy: 30, r: 5, fill: 'currentColor' }), svg('circle', { cx: 60, cy: 80, r: 5, fill: 'currentColor' }),
+      text(70, 58, 'bovenpoot (omlaag)'), text(70, 84, 'knie'), text(70, 118, 'onderbeen (in lijn, gestrekt)'), text(66, 44, 'schouder'));
+  }
   const line = (x1, y1, x2, y2) => svg('line', { x1, y1, x2, y2, stroke: 'currentColor', 'stroke-width': 6, 'stroke-linecap': 'round' });
   const text = (x, y, content, anchor = 'start') => svg('text', { x, y, 'font-size': 11, 'text-anchor': anchor, fill: 'currentColor' }, content);
   return svg('svg', { viewBox: '0 0 220 150', role: 'img', class: 'np-sketch sm-leg', 'aria-label': 'Zijaanzicht van een poot in de nulstand: bovenpoot recht omlaag, onderbeen haaks naar voren' },
@@ -39,7 +49,7 @@ export function legSketch() {
 }
 
 export function initServoMontage(root, { robot, selectTab }) {
-  const state = { selected: 8, value: Object.fromEntries(SERVOS.map(servo => [servo, ZERO])), sent: {}, history: [], who: '' };
+  const state = { def: 'team', selected: 8, value: Object.fromEntries(SERVOS.map(servo => [servo, ZERO])), sent: {}, history: [], who: '' };
   const ui = {};
   const button = (text, onclick, props = {}) => h('button', { type: 'button', onclick, ...props }, text);
 
@@ -133,6 +143,25 @@ export function initServoMontage(root, { robot, selectTab }) {
     show();
   }
   ui.live = h('input', { type: 'checkbox' });
+  // ---- montage-instructie: keuze Team-nul (standaard) of Petoi-nul; alleen voor instructie en schets
+  ui.guide = h('div', { class: 'sm-guide' });
+  function renderGuide() {
+    const team = state.def === 'team', tooth = String(TOOTH).replace('.', ',');
+    const steps = [
+      'Verbind de robot en zet de offsets eerst op 0 (tab Nulpunt: c<index> 0 voor elke servo, daarna s om op te slaan).',
+      'Zet alle servo\'s op 90 (knop "Alle servo\'s op 90", of c in de tab Nulpunt).',
+      'Maak ALLE poten los (middenschroef los, poot van de as trekken) terwijl de servo\'s 0 vasthouden; draai niet aan de servo.',
+      team ? `Monteer de poten in team-nul: bovenpoot loodrecht omlaag, onderbeen in lijn met de bovenpoot (gestrekt), aan de BUITENKANT van de bovenpoot. Kies de dichtste tand (één tand = ${tooth}°).`
+        : `Monteer de poten in Petoi-nul: bovenpoot recht omlaag (schouder), onderbeen haaks naar voren ten opzichte van de bovenpoot (knie). Kies de dichtste tand (één tand = ${tooth}°).`,
+      'Schroef de poten vast.',
+      'Controleer met een lat of liniaal langs de poot en maak een foto; fijnregelen in de tab Nulpunt met − / + en Opslaan (s).'];
+    const radio = (id, label) => { const input = h('input', { type: 'radio', name: 'smDef', checked: state.def === id }); input.addEventListener('change', () => { state.def = id; renderGuide(); }); return h('label', { class: 'check rt-check' }, input, ' ' + label); };
+    clear(ui.guide,
+      h('div', { class: 'row' }, radio('team', 'Team-nul (standaard)'), radio('petoi', 'Petoi-nul')),
+      h('ol', null, steps.map(text => h('li', { text }))),
+      team ? h('p', { class: 'note', text: 'Team-nul = Petoi-frame + 90° op de knie: het onderbeen zit 6 tanden (86,4°) verder naar achter/omlaag dan bij Petoi; de rest (±3,6°) regel je met de offset.' }) : h('p', { class: 'note', text: 'Petoi-nul is alleen bedoeld voor de instructie en de schets; het platform werkt standaard met team-nul.' }),
+      legSketch(state.def));
+  }
   ui.lastSent = h('p', { class: 'note', role: 'status' });
 
   // ---- logregel
@@ -158,19 +187,13 @@ export function initServoMontage(root, { robot, selectTab }) {
     h('p', { class: 'warn-text', text: '⚠️ De links/rechts-volgorde (8 LV, 9 RV, 10 RA, 11 LA) is nog niet bevestigd. Gebruik de knop "Test" in de tab Nulpunt: die laat zien welke poot beweegt.' }),
     ui.map, ui.panel,
     h('section', { class: 'rt-card', 'aria-label': 'Montage-instructie' }, h('h3', { text: 'Montage-instructie' }),
-      h('ol', null,
-        h('li', { text: 'Zet de robot in de lucht of op een standaard.' }),
-        h('li', { text: 'Zet de servo op 90 (knop "Stuur naar servo").' }),
-        h('li', { text: 'Draai de middenschroef los en trek de poot van de as, zonder aan de servo te draaien.' }),
-        h('li', { text: `Zet de poot terug in de nulstand: bovenpoot recht omlaag (schouder), onderbeen haaks naar voren ten opzichte van de bovenpoot (knie). Kies de dichtste tand (één tand = ${String(TOOTH).replace('.', ',')}°).` }),
-        h('li', { text: 'Schroef de poot vast.' }),
-        h('li', { text: 'Fijnregelen in de tab Nulpunt met − / + en Opslaan (s).' })),
+      h('p', { class: 'note', text: 'Zet de robot in de lucht of op een standaard.' }),
+      ui.guide,
       h('p', { class: 'warn-text', text: 'Gyro-balans kan een kleine correctie optellen; zet hem uit met \'g\' (Gang-maker) of start met \'c\' in de tab Nulpunt.' }),
-      h('div', { class: 'row' }, button('Naar Nulpunt', () => selectTab('nulpunt')), button('Naar de Gang-maker', () => selectTab('gait'))),
-      legSketch()),
+      h('div', { class: 'row' }, button('Naar Nulpunt', () => selectTab('nulpunt')), button('Naar de Gang-maker', () => selectTab('gait')))),
     h('div', { class: 'row' }, button('Servo\'s uit zonder beweging (d 8 … d 15, d 0)', servosOff, { class: 'danger', title: 'Zet elke servo uit met "d <index>", zonder firmwarehouding' })),
     h('div', { class: 'row' }, ui.who, button('Kopieer logregel', copyLog, { class: 'primary' })),
     ui.logText);
-  renderMap(); renderPanel();
+  renderMap(); renderPanel(); renderGuide();
   return { logLine, get state() { return state; } };
 }

@@ -11,6 +11,7 @@ const OFFSET_WARN = 9;       // Petoi-docs: |offset| > 9 -> poot een tand verzet
 const TOOTH = 14.4;          // graden per tand van de servo-as (Petoi-docs, 25 tanden)
 const SERVOS = [8, 9, 10, 11, 12, 13, 14, 15];
 const DEFS = {
+  team: 'Team-nul (poten gestrekt omlaag)',
   petoi: 'Petoi-standaard',
   plat: 'Plat gestrekt (voorpoten naar voren, achterpoten naar achteren)',
 };
@@ -31,8 +32,9 @@ export function sketch(def) {
     svg('text', { x: points.split(' ')[0].split(',')[0], y: 150, 'font-size': 11, 'text-anchor': 'middle', fill: 'currentColor' }, label)];
   const flat = def === 'plat';
   // lijf: x 70-210, y 40-62; voorschouder x 195, achterschouder x 85
-  const front = flat ? '195,51 225,51 255,51' : '195,51 195,111 235,111';
-  const back = flat ? '85,51 55,51 25,51' : '85,51 85,111 125,111';
+  const team = def === 'team';
+  const front = team ? '195,51 195,146' : flat ? '195,51 225,51 255,51' : '195,51 195,111 235,111';
+  const back = team ? '85,51 85,146' : flat ? '85,51 55,51 25,51' : '85,51 85,111 125,111';
   return svg('svg', { viewBox: '0 0 280 160', role: 'img', class: 'np-sketch', 'aria-label': `Zijaanzicht van de poten bij 0: ${DEFS[def]}` },
     svg('rect', { x: 70, y: 40, width: 140, height: 22, rx: 6, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }),
     svg('text', { x: 140, y: 55, 'font-size': 11, 'text-anchor': 'middle', fill: 'currentColor' }, 'lijf'),
@@ -40,7 +42,7 @@ export function sketch(def) {
     svg('line', { x1: 10, x2: 270, y1: 120, y2: 120, stroke: 'currentColor', 'stroke-dasharray': '3 4', opacity: .4 }),
     ...leg(front, 'voorpoot'), ...leg(back, 'achterpoot'),
     svg('text', { x: 140, y: 154, 'font-size': 10, 'text-anchor': 'middle', fill: 'currentColor' },
-      flat ? 'bovenpoot en onderbeen in één lijn, plat' : 'bovenpoot loodrecht op het lijf, onderbeen loodrecht op de bovenpoot'));
+      team ? 'bovenpoot loodrecht omlaag, onderbeen in lijn (gestrekt), aan de buitenkant' : flat ? 'bovenpoot en onderbeen in één lijn, plat' : 'bovenpoot loodrecht op het lijf, onderbeen loodrecht op de bovenpoot'));
 }
 
 /** HTML-hoek van elk gewricht in de nulstand "plat gestrekt": voor 0° = bovenpoot omlaag, onderbeen naar voren; positief = voet naar voren. */
@@ -49,7 +51,13 @@ export function flatPose(joint) {
   return joint.includes('front') ? 90 : -90;                    // bovenpoot horizontaal: voor naar voren, achter naar achteren
 }
 /** Voorgestelde offset voor een gekozen nul: robothoek 0 moet samenvallen met die stand: 0 = teken x pose + offset. */
-export const suggestOffset = (def, joint, sign) => (def === 'plat' ? Math.round(-sign * flatPose(joint)) : 0);
+export const suggestOffset = (def, joint, sign) => {
+  if (def === 'team') return joint.includes('knee') ? TEAM_KNEE_OFFSET : 0;   // team-knie = -html - 90 (bij html 0 = onderbeen haaks naar voren staat de robot op -90, ongeacht het teken)
+  return def === 'plat' ? Math.round(-sign * flatPose(joint)) : 0;
+};
+/** Team-nul: schouders 8-11 teken -1 offset 0; knieen 12-15 teken -1 offset -90 (robot = teken x html + offset). */
+export const TEAM_SIGN = -1;
+const TEAM_KNEE_OFFSET = -90;
 
 /** Zoekt in tekst van de robot de kalibratietabel: de rij 0..15 gevolgd door 16 offsets. Formaat [ONBEKEND], dus tolerant. */
 export function parseCalibrationTable(text) {
@@ -64,7 +72,7 @@ export function initNulpunt(root, { robot, selectTab }) {
   const link = robot.link;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { saved = {}; }
-  const state = { who: String(saved.who || ''), def: saved.def === 'plat' ? 'plat' : 'petoi', checks: saved.checks || {}, offsets: saved.offsets || {},
+  const state = { who: String(saved.who || ''), def: saved.def === 'plat' || saved.def === 'petoi' ? saved.def : 'team', checks: saved.checks || {}, offsets: saved.offsets || {},
     calibrating: false, saved: !!saved.saved, zeroSent: !!saved.zeroSent, zeroOk: !!saved.zeroOk, jointOk: saved.jointOk || {}, table: null };
   const persist = () => {
     try { localStorage.setItem(KEY, JSON.stringify({ who: state.who, def: state.def, checks: state.checks, offsets: state.offsets, saved: state.saved, zeroSent: state.zeroSent, zeroOk: state.zeroOk, jointOk: state.jointOk })); } catch { /* privevenster */ }
@@ -98,7 +106,8 @@ export function initNulpunt(root, { robot, selectTab }) {
 
   // ---- stap 0
   function renderWarn() {
-    ui.platWarn.hidden = state.def !== 'plat';
+    ui.platWarn.hidden = state.def === 'petoi';
+    ui.platWarn.textContent = state.def === 'team' ? TEAM_WARN : PLAT_WARN;
   }
   const checks = conditions.map(([id, text]) => {
     const box = h('input', { type: 'checkbox', checked: !!state.checks[id] });
@@ -106,8 +115,9 @@ export function initNulpunt(root, { robot, selectTab }) {
     return h('label', { class: 'check rt-check' }, box, ' ' + text);
   });
   ui.lockNote = h('p', { class: 'warn-text', role: 'status', text: 'Vink eerst alle punten bij stap 0 aan: de volgende stappen zijn nog uit.' });
-  ui.platWarn = h('p', { class: 'np-banner', role: 'alert', hidden: true,
-    text: '⚠️ Gekozen: plat gestrekt. De knoppen Stop (kbalance) en Motoren uit (d, kale d) bewegen de robot eerst naar een firmwarehouding (rest/balance), die bij deze nulstand verkeerd is. Gebruik "Servo\'s uit zonder beweging".' });
+  const PLAT_WARN = '⚠️ Gekozen: plat gestrekt. De knoppen Stop (kbalance) en Motoren uit (d, kale d) bewegen de robot eerst naar een firmwarehouding (rest/balance), die bij deze nulstand verkeerd is. Gebruik "Servo\'s uit zonder beweging".';
+  const TEAM_WARN = '⚠️ Gekozen: team-nul (poten gestrekt omlaag). De Petoi-houdingen (rust bij het opstarten: schouders +75, knieën −55) hebben bij deze nulstand een andere vorm dan Petoi bedoelt. Houd de robot bij het opstarten vast en gebruik nooit Balans of Rusten (kbalance, krest, kale d). Gebruik "Servo\'s uit zonder beweging".';
+  ui.platWarn = h('p', { class: 'np-banner', role: 'alert', hidden: true, text: PLAT_WARN });
   const bodies = [];
   function applyLock() { for (const body of bodies) body.disabled = !ready(); ui.lockNote.hidden = ready(); }
 
@@ -131,7 +141,9 @@ export function initNulpunt(root, { robot, selectTab }) {
 
   // ---- stap 2: kalibratiestand
   async function calibrationState() {
-    const text = state.def === 'plat'
+    const text = state.def === 'team'
+      ? 'Kalibratiestand: ALLE servo\'s draaien naar 0. Houd de robot vast, poten vrij.\n\nGekozen: team-nul. Monteer de poten (zonder middenschroef) zo dat de bovenpoot loodrecht omlaag staat en het onderbeen in lijn (gestrekt, aan de buitenkant van de bovenpoot).'
+      : state.def === 'plat'
       ? 'Kalibratiestand: ALLE servo\'s draaien naar 0. Houd de robot vast, poten vrij.\n\nGekozen: plat gestrekt. Zet de poten (zonder middenschroef) zo op de servo-as dat ze plat gestrekt liggen.'
       : 'Kalibratiestand: ALLE servo\'s draaien naar 0. Houd de robot vast, poten vrij.';
     state.table = null; ui.tableText.textContent = '';
@@ -190,11 +202,12 @@ export function initNulpunt(root, { robot, selectTab }) {
   ui.zeroBox.addEventListener('change', () => { state.zeroOk = ui.zeroBox.checked; persist(); });
 
   // ---- stap 6: vertaling invullen en per gewricht testen
-  const fillLabel = () => `Vul vertaling voor '${state.def === 'plat' ? 'plat gestrekt' : 'Petoi-standaard'}'`;
+  const fillLabel = () => `Vul vertaling voor '${state.def === 'team' ? 'team-nul' : state.def === 'plat' ? 'plat gestrekt' : 'Petoi-standaard'}'`;
   ui.fillButton = button('', () => {
-    const lines = TRANSLATION_JOINTS.map(joint => `${SERVO_OF[joint]} ${LEG_NAME[SERVO_OF[joint]]}: offset ${suggestOffset(state.def, joint, vertaling.get(joint).sign)}°`);
-    if (!confirm(`De offsets van de vertaaltabel in de Gang-maker invullen? De tekens blijven zoals ze zijn en zijn NIET bevestigd.\n\n${lines.join('\n')}`)) return;
-    for (const joint of TRANSLATION_JOINTS) vertaling.set(joint, { offset: suggestOffset(state.def, joint, vertaling.get(joint).sign) });
+    const team = state.def === 'team', signOf = joint => (team ? TEAM_SIGN : vertaling.get(joint).sign);
+    const lines = TRANSLATION_JOINTS.map(joint => `${SERVO_OF[joint]} ${LEG_NAME[SERVO_OF[joint]]}: ${team ? `teken ${TEAM_SIGN < 0 ? '−1' : '+1'}, ` : ''}offset ${suggestOffset(state.def, joint, signOf(joint))}°`);
+    if (!confirm(`De ${team ? 'tekens en offsets' : 'offsets'} van de vertaaltabel in de Gang-maker invullen? ${team ? 'Ze zijn afgeleid uit de firmwarerichtingen en' : 'De tekens blijven zoals ze zijn en'} zijn NIET bevestigd.\n\n${lines.join('\n')}`)) return;
+    for (const joint of TRANSLATION_JOINTS) vertaling.set(joint, team ? { sign: TEAM_SIGN, offset: suggestOffset(state.def, joint, TEAM_SIGN) } : { offset: suggestOffset(state.def, joint, vertaling.get(joint).sign) });
     toast('Offsets ingevuld in de vertaaltabel van de Gang-maker (⚠️ nog niet bevestigd). Test nu elk gewricht.');
     renderTrans();
   }, { class: 'primary' });
@@ -217,7 +230,7 @@ export function initNulpunt(root, { robot, selectTab }) {
     const joint = ui.testJoint.value, row = vertaling.get(joint), sign = -row.sign;
     vertaling.set(joint, { sign, offset: suggestOffset(state.def, joint, sign) });
     state.jointOk[joint] = false; persist();
-    toast(`Teken van ${LEG_NAME[SERVO_OF[joint]]} omgekeerd naar ${sign > 0 ? '+1' : '−1'}${state.def === 'plat' ? ' en de offset opnieuw berekend' : ''}. Test opnieuw.`);
+    toast(`Teken van ${LEG_NAME[SERVO_OF[joint]]} omgekeerd naar ${sign > 0 ? '+1' : '−1'}${state.def !== 'petoi' ? ' en de offset opnieuw berekend' : ''}. Test opnieuw.`);
     renderTrans();
   }
   function jointOk() { state.jointOk[ui.testJoint.value] = true; persist(); renderTrans(); }
@@ -271,7 +284,8 @@ export function initNulpunt(root, { robot, selectTab }) {
       h('div', { class: 'row' }, off),
       h('p', { class: 'warn-text', text: 'Let op: de gewone Stop (kbalance) en Motoren uit (kale d) bewegen eerst naar een firmwarehouding (rest/balance). Bij een gewijzigde nulstand kan dat ongewenst bewegen [ONBEKEND tot bevestigd].' }),
       ui.platWarn),
-    card(1, 'Kies de nul-definitie', 'Wat is "0" voor de poten? Dit bepaalt wat je in stap 2 mechanisch doet.', ...defRadios, ui.sketch,
+    card(1, 'Kies de nul-definitie', 'Wat is "0" voor de poten? Dit bepaalt wat je in stap 2 mechanisch doet. Standaard: team-nul voor de nieuwe Try 2-poten.', ...defRadios, ui.sketch,
+      h('p', { class: 'note', text: 'Team-nul: schouders (8-11) zoals Petoi, bovenpoot recht omlaag; knieën (12-15) onderbeen in lijn met de bovenpoot (gestrekt), dus ook recht omlaag, aan de buitenkant van de bovenpoot. Team-nul = Petoi-frame + 90° op de knie: onderbeen 6 tanden (86,4°) verder naar achter/omlaag monteren, de rest (±3,6°) via de offset. Bij alle servo\'s op 0 staat de robot op vier gestrekte stelten. Controle: een lat langs de hele poot = één rechte lijn. Firmwarerichting (afgeleid uit Petoi-houdingen, niet op de robot gemeten): schouder + = voet naar achter; knie + = onderbeen draait naar achter.' }),
       h('p', { class: 'note', text: 'Petoi-standaard: volgens de Petoi-docs staan de poten bij 0 loodrecht (bovenpoot loodrecht op het lijf, onderbeen loodrecht op de bovenpoot). Welke kant het onderbeen op wijst staat in de tekst niet; de 3D-robot (URDF) laat het naar voren wijzen [niet gemeten op de robot].' })),
     card(2, 'Kalibratiestand (c)', 'Stuurt c: alle servo\'s draaien naar 0, de robot maakt geluid (tandwielen). Bij "plat gestrekt" zet je de poten (zonder middenschroef) zo op de servo-as dat ze plat gestrekt liggen. Dit is mechanisch omzetten, een tand (14,4°) per keer; draai de servo-as zelf niet.',
       h('div', { class: 'row' }, button('Kalibratiestand (c)', calibrationState, { class: 'primary' })), ui.calNote, ui.tableText),
@@ -285,7 +299,7 @@ export function initNulpunt(root, { robot, selectTab }) {
       h('div', { class: 'row' }, button('Zet alle gewrichten op 0', allZero, { class: 'primary' })), ui.zeroNote,
       h('label', { class: 'check rt-check' }, ui.zeroBox, ' De poten staan plat gestrekt / zoals gekozen'),
       h('p', { class: 'note', text: 'Controleren met kup of een kale d kan, maar die bewegen naar een firmwarehouding (rust/balans): bij een nieuwe nulstand [ONBEKEND tot bevestigd] niet doen.' })),
-    card(6, 'Vertaling voor de Gang-maker', 'De HTML-tool rekent 0° = bovenpoot omlaag, onderbeen naar voren. De knop stelt offsets voor zodat robot-0 de gekozen nulstand wordt (robothoek = teken × hoek + offset). Het teken blijft +1 met ⚠️ tot je het per gewricht test: de echte servorichting is [ONBEKEND].',
+    card(6, 'Vertaling voor de Gang-maker', 'De HTML-tool rekent 0° = bovenpoot omlaag, onderbeen naar voren. De knop stelt offsets voor zodat robot-0 de gekozen nulstand wordt (robothoek = teken × hoek + offset). Voor team-nul vult de knop teken −1 in, offset 0 op de schouders (8-11) en offset −90 op de knieën (12-15): robot = −html − 90 op de knie. Bij de andere keuzes blijft het teken +1 met ⚠️. Test elk gewricht: de echte servorichting is [ONBEKEND].',
       ui.fillButton,
       h('div', { class: 'row' }, ui.testJoint, button('Test één gewricht +10°', testJoint, { class: 'primary', title: 'Zet alleen dit gewricht kort op HTML +10° en daarna terug op 0°' }),
         button('Klopt', jointOk), button('Draait verkeerd → teken omkeren', flipSign, { class: 'danger' })), ui.testNote,
