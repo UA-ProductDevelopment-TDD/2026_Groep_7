@@ -141,6 +141,11 @@ class Sim:
         tilt = p.getQuaternionFromEuler([math.radians(dr['tilt_x']), math.radians(dr['tilt_y']), 0])
         self.plane = p.createMultiBody(0, plane, baseOrientation=tilt, physicsClientId=c)
         p.changeDynamics(self.plane, -1, lateralFriction=1., physicsClientId=c)
+        if dr.get('step_mm'):   # obstacle: a bar across the path, 20 mm deep, starting 12 cm ahead of the body centre
+            h = dr['step_mm'] / 1000
+            sh = p.createCollisionShape(p.GEOM_BOX, halfExtents=[.01, .2, h / 2], physicsClientId=c)
+            b = p.createMultiBody(0, sh, basePosition=[.13, 0, h / 2], physicsClientId=c)
+            p.changeDynamics(b, -1, lateralFriction=1., physicsClientId=c)
         for (x, y, h) in dr.get('pebbles', []):
             sh = p.createCollisionShape(p.GEOM_SPHERE, radius=h, physicsClientId=c)
             b = p.createMultiBody(0, sh, basePosition=[x, y, 0], physicsClientId=c)
@@ -198,12 +203,14 @@ def default_dr():
             'offset': {j: 0. for j in JOINTS}, 'tilt_x': 0., 'tilt_y': 0., 'pebbles': []}
 
 
-def random_dr(rng, mu=(.25, .6), rough=False):
+def random_dr(rng, mu=(.25, .6), rough=False, step=None):
     d = default_dr()
     d.update(mu=float(rng.uniform(*mu)), mass=float(rng.uniform(.9, 1.2)), com_x=float(rng.uniform(-.008, .008)),
              com_y=float(rng.uniform(-.004, .004)), torque=float(rng.uniform(.7, 1.1)), speed=float(rng.uniform(250, 400)),
              delay_ms=float(rng.uniform(0, 60)), offset={j: float(rng.uniform(-3, 3)) for j in JOINTS},
              tilt_x=float(rng.uniform(-1.5, 1.5)), tilt_y=float(rng.uniform(-1.5, 1.5)))
+    if step:   # (low, high) mm: an obstacle bar across the path
+        d['step_mm'] = float(rng.uniform(*step))
     if rough:
         d['pebbles'] = [(float(rng.uniform(.03, .6)), float(rng.uniform(-.08, .08)), float(rng.uniform(.004, .01))) for _ in range(12)]
     return d
@@ -219,7 +226,7 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
     steps = int((settle_s + walk_s) * HZ)
     energy, slip, nonfoot, fell, tilt2, maxtilt = 0., 0., 0, False, 0., 0.
     start = None
-    trace = []
+    trace, heights = [], {}
     for st in range(steps):
         t = st / HZ
         idx = 0 if t < settle_s else int((t - settle_s) * fps) % n
@@ -248,9 +255,13 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
             if cp[3] not in sim.feet:
                 nonfoot += 1
         for f in sim.feet:
-            if any(cp[3] == f for cp in cps):
+            if any(cp[3] == f and cp[2] == sim.plane for cp in cps):
                 ls = p.getLinkState(rob, f, computeLinkVelocity=1, physicsClientId=c)
                 slip += math.hypot(ls[6][0], ls[6][1]) * 4 / HZ
+            elif not any(cp[3] == f for cp in cps):   # swing foot: height of the foot tip above the (flat) ground
+                ls = p.getLinkState(rob, f, physicsClientId=c)
+                tip = p.multiplyTransforms(ls[4], ls[5], [0, 0, -LOWER / 1000], [0, 0, 0, 1])[0]
+                heights.setdefault(f, []).append(tip[2])
     pos, q = p.getBasePositionAndOrientation(rob, physicsClientId=c)
     yaw = p.getEulerFromQuaternion(q)[2]
     t_walk = max(1e-3, (st + 1) / HZ - settle_s)
@@ -259,15 +270,24 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
     samples = max(1, (st - settle_s * HZ) / 4)
     res = {'speed_cm_s': 100 * dx / walk_s, 'drift_cm': 100 * dy, 'yaw_deg': math.degrees(yaw - y0), 'fell': fell,
            'rms_tilt_deg': math.degrees(math.sqrt(tilt2 / samples)), 'max_tilt_deg': math.degrees(maxtilt),
-           'energy_J': energy, 'slip_m': slip, 'body_contact_share': nonfoot / samples, 'walked_s': t_walk}
+           'energy_J': energy, 'slip_m': slip, 'body_contact_share': nonfoot / samples, 'walked_s': t_walk,
+           # foot clearance: per foot the 90th percentile of the swing-foot tip height (mm), averaged over the four feet
+           'clearance_mm': float(np.mean([1000 * np.percentile(v, 90) for v in heights.values()])) if heights else 0.,
+           'crossed_step': bool(dr.get('step_mm')) and not fell and pos[0] > .13 + .01 + SHOULDER_X + .03}
     if record:
         res['trace'] = trace
     return res
 
 
+W_LIFT = .15      # cm/s-equivalent per mm of foot clearance above LIFT_FREE_MM (capped at LIFT_CAP_MM): stepping high is good
+LIFT_FREE_MM, LIFT_CAP_MM, W_STEP = 8., 30., 8.   # W_STEP: bonus for getting the whole body over the obstacle bar (step worlds)
+
+
 def reward(m):
-    """Higher is better. Forward speed (cm/s) minus penalties; falls dominate."""
-    return (m['speed_cm_s'] - .5 * abs(m['drift_cm']) / 6 - .15 * abs(m['yaw_deg']) - .25 * m['rms_tilt_deg']
+    """Higher is better. Forward speed (cm/s) minus penalties; falls dominate. Foot clearance and crossing an obstacle are
+    rewarded (added 2026-11-30, after Gang 7 was found: Gang 7/7b were optimised WITHOUT these two terms)."""
+    lift = W_LIFT * min(max(m.get('clearance_mm', 0.) - LIFT_FREE_MM, 0.), LIFT_CAP_MM - LIFT_FREE_MM)
+    return (m['speed_cm_s'] + lift + (W_STEP if m.get('crossed_step') else 0.) - .5 * abs(m['drift_cm']) / 6 - .15 * abs(m['yaw_deg']) - .25 * m['rms_tilt_deg']
             - 2. * m['slip_m'] / 6 * 100 / 10 - .3 * m['energy_J'] - 20 * m['body_contact_share'] - (60 if m['fell'] else 0))
 
 
@@ -313,6 +333,8 @@ def evaluate(sim, spec, drs, walk_s=6.):
     rs = [reward(m) for m in ms]
     score = float(np.mean(rs) - .5 * np.std(rs)) - pen      # risk-averse: mean minus half a std over the randomised worlds
     agg = {k: round(float(np.mean([m[k] for m in ms])), 2) for k in ('speed_cm_s', 'drift_cm', 'yaw_deg', 'rms_tilt_deg', 'max_tilt_deg', 'energy_J', 'slip_m', 'body_contact_share')}
+    agg['clearance_mm'] = round(float(np.mean([m['clearance_mm'] for m in ms])), 1)
+    agg['crossed_step'] = int(sum(m['crossed_step'] for m in ms))
     agg['falls'] = int(sum(m['fell'] for m in ms))
     agg['episodes'] = len(ms)
     agg['speed_min_cm_s'] = round(float(min(m['speed_cm_s'] for m in ms)), 2)
@@ -325,7 +347,9 @@ def test_set(seed=1234, n=10):
     return {'mu=0.30': [random_dr(rng, (.3, .3)) for _ in range(n)],
             'mu=0.45': [random_dr(rng, (.45, .45)) for _ in range(n)],
             'mu=0.80 (oude sim)': [random_dr(rng, (.8, .8)) for _ in range(n)],
-            'ruw mu=0.45': [random_dr(rng, (.45, .45), rough=True) for _ in range(n)]}
+            'ruw mu=0.45': [random_dr(rng, (.45, .45), rough=True) for _ in range(n)],
+            'drempel 10 mm mu=0.45': [random_dr(rng, (.45, .45), step=(10, 10)) for _ in range(n)],
+            'drempel 20 mm mu=0.45': [random_dr(rng, (.45, .45), step=(20, 20)) for _ in range(n)]}
 
 
 def full_eval(sim, spec):
@@ -350,7 +374,7 @@ def optimise(sim, gens=30, lam=12, seed=7):
     best = (-1e9, None, None)
     hist = []
     for g in range(gens):
-        drs = [random_dr(rng) for _ in range(6)]
+        drs = [random_dr(rng) for _ in range(4)] + [random_dr(rng, step=(8, 25)) for _ in range(2)]   # 2 of 6 worlds with an obstacle
         z = rng.standard_normal((lam, len(m)))
         xs = np.clip(m + sig * np.sqrt(diag) * z, 0, 1)
         scored = []

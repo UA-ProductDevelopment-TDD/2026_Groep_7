@@ -38,6 +38,12 @@ De score van een gang = gemiddelde − ½ × spreiding over de gerandomiseerde w
 
 **Testset** (vast, los van de training): μ = 0,30, 0,45 en 0,80, en een ruwe vloer (12 steentjes van 4-10 mm), telkens 10 gerandomiseerde werelden.
 
+**Nieuw (na Gang 7, nog niet mee getraind): voeten hoog optillen en over een drempel stappen.**
+- + voethoogte: per voet het 90e percentiel van de hoogte van de zwaaivoet. Wat boven 8 mm ligt, telt mee tot 30 mm (gewicht 0,15 per mm). Wie hoog stapt, komt over meer obstakels, maar kantelt makkelijker; de kantelstraf houdt dat in evenwicht.
+- + drempel: in 2 van de 6 trainingswerelden ligt een balk van 8-25 mm hoog dwars over de baan, 12 cm voor de robot. Een bonus (+8) als het hele lichaam erover is zonder te vallen.
+- Testset uitgebreid met "drempel 10 mm" en "drempel 20 mm". Eerste meting (4 werelden, 6 s): Gang 7b komt 4 van 4 keer over 10 mm, Gang 7 1 van 4 keer, Gang 3 komt in 6 s niet tot aan de balk. Geen enkele gang komt over 20 mm. Voethoogte: Gang 3 ~17 mm, Gang 7 ~12 mm, Gang 7b ~17 mm.
+- Volgende stap: opnieuw `optimise` draaien met deze beloning (de zoekruimte laat een zwaaihoogte tot 30 mm toe).
+
 ## 3. Resultaat: Gang 7 en 7b (simulatie, 2026-11-30)
 
 Zoekmethode: een eenvoudige separabele CMA-ES (12 kandidaten × 6 gerandomiseerde werelden per generatie, 28 generaties, ca. 15 min), vertrekkend van Gang 3. Daarna een herrangschikking op 16 nieuwe werelden en de vaste testset. De voet mocht nu tot 30 mm voorbij de eigen schouder (vroeger −10 mm). Gang 7 gebruikt dat niet, Gang 7b wel (26 mm).
