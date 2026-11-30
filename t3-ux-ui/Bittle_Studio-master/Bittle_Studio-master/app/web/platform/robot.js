@@ -3,7 +3,7 @@
 import { createLink } from '/web/bittle-link/link.js';
 import { teamNul, isLegJoint, twinToRobot, robotToTwin } from './translation.js';
 
-const SEND_EVERY_MS = 50;  // at most 20 poses a second: Bluetooth carries about that many 20-byte packets
+const SEND_EVERY_MS = 33;  // at most ~30 poses a second; above ~20/s Bluetooth may drop frames [not measured]
 
 export function createRobot() {
   const link = createLink();

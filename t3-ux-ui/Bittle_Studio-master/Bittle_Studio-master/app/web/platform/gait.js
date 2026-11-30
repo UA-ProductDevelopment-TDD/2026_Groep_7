@@ -268,6 +268,80 @@ export function gang2Variant() {
   return { variant, clipped };
 }
 
+// ---- Gang 3 t/m 6: ingebouwde gangen in ROBOThoeken (conv 'robot'), gemaakt met een kleine IK --------------------------
+// Robotframe (team-nul, gemeten): robothoek 0 = bovenpoot en onderbeen gestrekt recht omlaag. Schouder s: + = voet naar achter.
+// Knie k: + = onderbeen naar voor t.o.v. de bovenpoot. Met x = vooruit, y = omhoog en hoeken in graden tegen de klok in vanaf +x:
+// richting bovenpoot = -90 - s, richting onderbeen = -90 - s + k. Links en rechts krijgen dezelfde robothoek (de firmware spiegelt zelf).
+const UPPER_MM = 95, LOWER_MM = 55, RAD = Math.PI / 180;   // zelfde maten als de keyframe-tool en Gang 2
+/** Harde grenzen (met marge op firmware -80/+200 en het I-pakket +-125): schouders voor -120..75, achter -75..120, knieen -75..120. */
+export const GANG_BOUNDS = joint => (joint.includes('knee') ? [-75, 120] : joint.includes('front') ? [-120, 75] : [-75, 120]);
+
+/** Voet (x, y in mm t.o.v. de schouder) -> {s, k} in robothoeken. sign = knikrichting van de knie (+1 of -1); null = buiten bereik. */
+export function footToRobot(x, y, sign) {
+  const cosK = (x * x + y * y - UPPER_MM ** 2 - LOWER_MM ** 2) / (2 * UPPER_MM * LOWER_MM);
+  if (cosK > 1 || cosK < -1) return null;
+  const k = sign * Math.acos(cosK) / RAD;
+  const upper = Math.atan2(y, x) / RAD - Math.atan2(LOWER_MM * Math.sin(k * RAD), UPPER_MM + LOWER_MM * Math.cos(k * RAD)) / RAD;
+  return { s: ((-90 - upper + 180) % 360 + 360) % 360 - 180, k };
+}
+/** Omgekeerd: robothoeken -> voet en knie (x, y in mm t.o.v. de schouder, x vooruit, y omhoog). */
+export function robotToFoot(s, k) {
+  const a = (-90 - s) * RAD, b = (-90 - s + k) * RAD;
+  return { x: UPPER_MM * Math.cos(a) + LOWER_MM * Math.cos(b), y: UPPER_MM * Math.sin(a) + LOWER_MM * Math.sin(b), kneeX: UPPER_MM * Math.cos(a), kneeY: UPPER_MM * Math.sin(a) };
+}
+
+const GANG_LEGS = { LV: ['left-front', true], RV: ['right-front', true], RA: ['right-back', false], LA: ['left-back', false] };
+const GANG_DIAGONAAL = { LV: 0, RA: 0, RV: .5, LA: .5 }, GANG_GOLF = { LA: 0, LV: .25, RA: .5, RV: .75 };
+/**
+ * Specificaties (mm): H = lichaamshoogte (schouder boven de grond, vast), xcF/xcR = midden van de voetbaan t.o.v. de voor-/achterschouder
+ * (voor +, achter -), stride = pas, lift = zwaaihoogte, duty = steunfractie, kFront/kRear = knikrichting (-1 = onderbeen naar achter/binnen
+ * bij een voorpoot, +1 = onderbeen naar voor). Gevonden met een raster over H, xc en pas binnen de harde grenzen (voorknie >= -72, geen
+ * klem, voet nooit voorbij de eigen schouder naar het midden). Hoger dan ~140 mm of een grotere pas haalt een poot niet (max. reik 150 mm).
+ */
+export const GANG_SPECS = [
+  { key: 'gang3', name: 'Gang 3 (krachtschouder)', frames: 16, order: GANG_DIAGONAAL, duty: .55, H: 140, xcF: 20, xcR: -20, stride: 58, lift: 17, kFront: -1, kRear: 1, cycleSeconds: 1, fps: 16,
+    summary: 'krabhouding, pas vooral uit de schouders, diagonale draf' },
+  { key: 'gang4', name: 'Gang 4 (afzet-knieën)', frames: 16, order: GANG_DIAGONAAL, duty: .55, H: 140, xcF: 20, xcR: -20, stride: 58, lift: 17, kFront: 1, kRear: 1, cycleSeconds: 1, fps: 16,
+    summary: 'voor-onderbenen naar voor (k > 0), achter-onderbenen bijna recht, diagonale draf' },
+  { key: 'gang5', name: 'Gang 5 (krab snel)', frames: 12, order: GANG_DIAGONAAL, duty: .6, H: 139, xcF: 25, xcR: -20, stride: 58, lift: 17, kFront: -1, kRear: 1, cycleSeconds: .6, fps: 20,
+    summary: 'vorm van Gang 2, voorknie binnen -75, 12 frames, diagonale draf' },
+  { key: 'gang6', name: 'Gang 6 (krab golf)', frames: 16, order: GANG_GOLF, duty: .75, H: 140, xcF: 20, xcR: -20, stride: 58, lift: 17, kFront: -1, kRear: 1, cycleSeconds: 1.6, fps: 10,
+    summary: 'vorm van Gang 2, golfvolgorde LA-LV-RA-RV, altijd 3 voeten op de grond' },
+];
+
+/** Bouwt een ingebouwde gang (conv 'robot', zonder klemmen: elke hoek valt binnen GANG_BOUNDS, anders een fout). */
+export function builtinGaitVariant(spec) {
+  const n = spec.frames, keyframes = [], half = spec.stride / 2, smooth = u => (1 - Math.cos(Math.PI * u)) / 2;
+  const foot = (front, phase) => {   // steun: voet op de grondlijn, lineair naar achter; zwaai: cosinusboog omhoog en naar voor
+    const xc = front ? spec.xcF : spec.xcR;
+    if (phase < spec.duty) return { x: xc + half - spec.stride * phase / spec.duty, y: -spec.H };
+    const u = (phase - spec.duty) / (1 - spec.duty);
+    return { x: xc - half + spec.stride * smooth(u), y: -spec.H + spec.lift * Math.sin(Math.PI * u) };
+  };
+  const swing = { front: [1e9, -1e9], back: [1e9, -1e9] };
+  for (let i = 0; i < n; i++) {
+    const angles = {};
+    for (const [leg, [side, front]] of Object.entries(GANG_LEGS)) {
+      const f = foot(front, (((i / n - spec.order[leg]) % 1) + 1) % 1), r = footToRobot(f.x, f.y, front ? spec.kFront : spec.kRear);
+      if (!r) throw new Error(`${spec.name}: voet buiten bereik (frame ${i + 1}, ${leg}).`);
+      for (const [joint, value] of [[`${side}-shoulder-joint`, r.s], [`${side}-knee-joint`, r.k]]) {
+        const [lo, hi] = GANG_BOUNDS(joint);
+        if (value < lo || value > hi) throw new Error(`${spec.name}: ${joint} ${round(value, 1)}° buiten ${lo}..${hi} (frame ${i + 1}).`);
+        angles[joint] = round(value, 1);
+      }
+      const range = swing[front ? 'front' : 'back'], shoulder = angles[`${side}-shoulder-joint`];
+      range[0] = Math.min(range[0], shoulder); range[1] = Math.max(range[1], shoulder);
+    }
+    keyframes.push({ phase: round(i / n * 100, 2), angles });
+  }
+  const limits = Object.fromEntries(GAIT_JOINTS.map(joint => [joint, GANG_BOUNDS(joint)]));
+  const swingFront = round(swing.front[1] - swing.front[0], 0), swingBack = round(swing.back[1] - swing.back[0], 0);
+  const note = `${spec.name}: ${spec.summary}. Pas ${spec.stride} mm, zwaaihoogte ${spec.lift} mm, schouderzwaai ${swingFront}° voor en ${swingBack}° achter (totaal), `
+    + `lichaamshoogte ${spec.H} mm, aanbevolen ${spec.fps} frames/s (${n} frames, cyclus ${spec.cycleSeconds} s). Niet getest op een echte robot.`;
+  return { name: spec.name, conv: 'robot', cycleSeconds: spec.cycleSeconds, keyframes, limits, tegenfase: { enabled: false, diagonal: 'A' },
+    source: `Ingebouwd, robothoeken (team-nul), IK met bovenpoot ${UPPER_MM} mm, onderbeen ${LOWER_MM} mm, geen klemmen. Niet getest op een echte robot.`, _note: note };
+}
+
 // ---- Tabblad ------------------------------------------------------------------------------------------------------
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -558,13 +632,13 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     if (robot.mirroring) await robot.stopReading();
     twin.stop();
     const id = ++live, interval = 1000 / settings.fps, item = variant();
-    info.textContent = `Live op robot: ${settings.fps} frames/s, ${frames.length} frames per cyclus, lus tot Stop.`;
+    info.textContent = `Live op robot: ${settings.fps} frames/s, ${frames.length} frames per cyclus, lus tot Stop.${settings.fps > 20 ? ' Boven ~20 frames/s kan Bluetooth frames overslaan [niet gemeten].' : ''}`;
     let i = 0;
     while (id === live && robot.connected) {
       const frame = frames[i++ % frames.length];
       twin.setPose(toTwin(frame, item));
       showPose(twin.pose());
-      sendToRobot(item, frame);    // de bestaande I-streaming van de robot-laag (hoogstens 20 pakketten per seconde), HTML-hoeken via de vertaling + klem
+      sendToRobot(item, frame);    // de bestaande I-streaming van de robot-laag (hoogstens ~30 pakketten per seconde), HTML-hoeken via de vertaling + klem
       await sleep(interval);
     }
     if (id === live) { live = 0; info.textContent = 'Live afspelen gestopt (verbinding weg).'; }
@@ -575,7 +649,7 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     const frames = playable();
     if (!frames || !robotGate(frames, 'de skill te uploaden')) return;
     try {
-      const hz = Math.min(20, settings.fps);
+      const hz = Math.min(30, settings.fps);
       const item = variant();
       const toServo = isRobot(item) ? (joint, value) => Math.max(-125, Math.min(125, Math.round(value)))   // robothoeken: direct
         : isHtml(item) ? (joint, value) => vertaling.toRobot(joint, value, twinLimits()).value : robot.toServo;   // HTML: vertaling + klem
@@ -674,6 +748,15 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     info.textContent = `Variant "${made.name}": ${made.keyframes.length} standen, cyclus ${made.cycleSeconds} s, robothoeken (team-nul, 0 = poten gestrekt omlaag). Er gebeurt geen vertaling meer. ${made._note}`;
     toast(`Variant "${made.name}" toegevoegd.${made._note ? ' ' + made._note : ''}`, !!made._note);
   }
+  function addBuiltin(spec) {   // Gang 3-6: exacte frames (settings.frames = aantal frames van de gang), robothoeken, geen vertaling
+    if (variants.length >= 20) return toast('Hoogstens 20 varianten.', true);
+    let made;
+    try { made = builtinGaitVariant(spec); } catch (error) { return toast(error.message, true); }
+    addVariant(made);
+    settings.frames = spec.frames; renderSettings();
+    info.textContent = `${made._note} Voor vloeiend en snel: Upload als skill (K) en Speel af (T).`;
+    toast(`Variant "${made.name}" toegevoegd (${spec.frames} frames).`);
+  }
   function importText(text, name) {
     try { addImported(importKeyframes(JSON.parse(text), name)); } catch (error) { toast(`Importeren lukt niet: ${error.message}`, true); }
   }
@@ -736,10 +819,10 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     settings.speed = Number(speedInput.value); speedOut.textContent = `×${settings.speed}`;
     if (twin.playing && info.textContent.includes('3D-robot')) playOnTwin();
   });
-  const fpsInput = h('input', { type: 'number', min: 1, max: 15, step: 1, value: settings.fps, 'aria-label': 'Frames per seconde voor live en skill' });
+  const fpsInput = h('input', { type: 'number', min: 1, max: 30, step: 1, value: settings.fps, 'aria-label': 'Frames per seconde voor live en skill' });
   fpsInput.addEventListener('change', () => {
     const value = Number(fpsInput.value);
-    if (value >= 1 && value <= 15) settings.fps = value; else fpsInput.value = settings.fps;
+    if (value >= 1 && value <= 30) { settings.fps = value; if (value > 20) toast('Boven ~20 frames/s kan Bluetooth frames overslaan [niet gemeten]. Voor vloeiend en snel: Upload als skill (K) en Speel af (T).'); } else fpsInput.value = settings.fps;
   });
 
   clear(root,
@@ -752,7 +835,10 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
       mkButton('Importeer uit Poten-keyframes (JSON)', () => kfInput.click(), { class: 'primary', title: 'Bestand van de tool dev-tools/poten-keyframes.html (knop Download): wordt een nieuwe variant' }), kfInput,
       mkButton('Importeer geplakte JSON', () => { if (pasteBox.value.trim()) importText(pasteBox.value, 'geplakt'); else toast('Plak eerst de JSON in het veld.', true); }),
       mkButton('Voorbeeld F: Golf overlappend', () => addImported(rippleVariant()), { title: 'Ingebouwd: de 16 keyframes van voorbeeld F uit de Poten-keyframes-tool (standaardmaten)' }),
-      mkButton('Gang 2 (team-nul)', addGang2, { title: 'Ingebouwd: dezelfde beweging als F, opgeslagen in robothoeken (team-nul), geklemd op de firmwaregrenzen; geen vertaling meer' })),
+      mkButton('Gang 2 (team-nul)', addGang2, { title: 'Ingebouwd: dezelfde beweging als F, opgeslagen in robothoeken (team-nul), geklemd op de firmwaregrenzen; geen vertaling meer' }),
+      ...GANG_SPECS.map(spec => mkButton(spec.name, () => addBuiltin(spec), { title: `Ingebouwd, robothoeken (team-nul), geen klemmen: ${spec.summary}` }))),
+    ...GANG_SPECS.map(spec => h('p', { class: 'note', text: builtinGaitVariant(spec)._note })),
+    h('p', { class: 'note', text: 'Tip: voor vloeiend en snel: Upload als skill (K) en Speel af (T): de robot speelt dan zelf af, zonder Bluetooth-vertraging.' }),
     pasteBox,
     h('p', { class: 'note', text: 'Een import wordt een nieuwe variant in de HTML-hoekconventie (0° = bovenpoot recht omlaag, onderbeen haaks naar voren; positief = voet naar voren). De fase volgt uit de duur van de keyframes. De 3D-preview rekent dit om naar de hoeken van de 3D-robot; naar de echte robot gaat het via de vertaaltabel.' }),
     h('h3', { text: 'Standen opnemen' }),
@@ -782,7 +868,7 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     h('h3', { text: 'Afspelen' }),
     h('label', { class: 'check gm-free' }, free, 'Robot staat vrij van de grond / op een standaard'),
     h('div', { class: 'row' }, playTwin, h('label', { class: 'check' }, 'Snelheid', speedInput, speedOut)),
-    h('div', { class: 'row' }, mkButton('Live op robot (traag)', playLive, { title: 'Stuurt de frames één voor één (I-pakketten) in een lus tot Stop' }),
+    h('div', { class: 'row' }, mkButton('Live op robot (traag, max 30 frames/s)', playLive, { title: 'Stuurt de frames één voor één (I-pakketten) in een lus tot Stop' }),
       h('label', { class: 'check' }, fpsInput, 'frames/s')),
     h('div', { class: 'grid2' }, mkButton('Upload als skill (K)', uploadSkill), mkButton('Speel skill af (T)', playSkillT)),
     h('p', { class: 'note', text: 'K-formaat komt uit Bittle Studio, nog niet bevestigd op de echte robot; werkt het niet, gebruik Live op robot.' }),
