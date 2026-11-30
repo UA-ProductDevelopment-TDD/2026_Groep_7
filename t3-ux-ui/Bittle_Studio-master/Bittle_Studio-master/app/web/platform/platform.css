@@ -221,3 +221,10 @@ table.layout-table select, table.layout-table input { width: 60px; }
 .col-resizer:hover::after, .col-resizer.drag::after { background: var(--accent); }
 body.col-dragging { cursor: col-resize; user-select: none; }
 @media (max-width: 760px) { .col-resizer { display: none; } }
+
+/* Nulpunt-wizard */
+.np-banner { border: 2px solid #d93036; background: rgba(217, 48, 54, .12); border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-weight: 600; }
+.np-sketches { display: flex; flex-wrap: wrap; gap: 10px; }
+.np-fig { margin: 0; }
+.np-sketch { width: 280px; max-width: 100%; height: auto; color: inherit; }
+.np-fig figcaption { font-size: 12px; opacity: .75; }

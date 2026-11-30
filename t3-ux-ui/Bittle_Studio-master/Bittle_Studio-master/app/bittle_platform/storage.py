@@ -80,14 +80,14 @@ def validate_layout(raw):
     return layout
 
 
-def validate_pose(raw, where):
+def validate_pose(raw, where, limit=180):
     if not isinstance(raw, dict) or not raw:
         raise ValueError(f'{where} heeft geen gewrichtshoeken')
     pose = {}
     for joint, angle in raw.items():
         if joint not in JOINTS:
             raise ValueError(f'{where}: onbekend gewricht {joint}')
-        pose[joint] = round(number(angle, f'{where} {joint}', -180, 180), 2)
+        pose[joint] = round(number(angle, f'{where} {joint}', -limit, limit), 2)
     return pose
 
 
@@ -129,21 +129,50 @@ def validate_gait(raw, name):
         diagonal = tegen.get('diagonal', 'A')
         if diagonal not in ('A', 'B'):
             raise ValueError(f'{where}: diagonaal moet A of B zijn')
+        html = variant.get('conv') == 'html'   # hoeken in de conventie van dev-tools/poten-keyframes.html (ruimer bereik)
         frames = []
         for k, key in enumerate(keyframes):
             spot = f'{where} stand {k + 1}'
             if not isinstance(key, dict):
                 raise ValueError(f'{spot} moet een object zijn')
             frames.append({'phase': round(number(key.get('phase'), f'{spot} fase', 0, 99.99), 2),
-                           'angles': validate_pose(key.get('angles'), spot)})
-        cleaned.append({'name': text(variant.get('name'), f'{where} naam', required=True),
-                        'tegenfase': {'enabled': bool(tegen.get('enabled', False)), 'diagonal': diagonal},
-                        'keyframes': frames})
+                           'angles': validate_pose(key.get('angles'), spot, 360 if html else 180)})
+        item = {'name': text(variant.get('name'), f'{where} naam', required=True),
+                'tegenfase': {'enabled': bool(tegen.get('enabled', False)), 'diagonal': diagonal},
+                'keyframes': frames}
+        if html:
+            item['conv'] = 'html'
+            item['source'] = str(variant.get('source') or '')[:200]
+            cycle = variant.get('cycleSeconds')
+            if isinstance(cycle, (int, float)) and not isinstance(cycle, bool):
+                item['cycleSeconds'] = round(number(cycle, f'{where} cyclus', 0, 3600), 2)
+            limits = variant.get('limits') if isinstance(variant.get('limits'), dict) else {}
+            item['limits'] = {joint: [round(number(v, f'{where} grens {joint}', -720, 720), 2) for v in pair]
+                              for joint, pair in limits.items()
+                              if joint in JOINTS and isinstance(pair, (list, tuple)) and len(pair) == 2}
+        cleaned.append(item)
     settings = raw.get('settings') if isinstance(raw.get('settings'), dict) else {}
-    return {'format': 'bittle-gait', 'version': 1, 'name': name, 'model': model,
-            'settings': {'frames': int(number(settings.get('frames', 16), 'frames', 8, 40)),
-                         'jump': number(settings.get('jump', 25), 'sprongdrempel', 1, 90)},
-            'variants': cleaned}
+    result = {'format': 'bittle-gait', 'version': 1, 'name': name, 'model': model,
+              'settings': {'frames': int(number(settings.get('frames', 16), 'frames', 8, 40)),
+                           'jump': number(settings.get('jump', 25), 'sprongdrempel', 1, 90)},
+              'variants': cleaned}
+    vertaling = validate_vertaling(raw.get('vertaling'))
+    if vertaling:
+        result['vertaling'] = vertaling
+    return result
+
+
+def validate_vertaling(raw):
+    """Vertaaltabel HTML-hoek -> robothoek van de Gang-maker: rows {gewricht: {sign +1/-1, offset graden}}; leeg of ongeldig = niet bewaard."""
+    rows = raw.get('rows') if isinstance(raw, dict) and isinstance(raw.get('rows'), dict) else None
+    clean = {}
+    for joint, row in (rows or {}).items():
+        if joint in JOINTS and joint != 'neck-joint' and isinstance(row, dict):
+            clean[joint] = {'sign': -1 if number(row.get('sign', 1), f'{joint} teken', -1, 1) < 0 else 1,
+                            'offset': round(number(row.get('offset', 0), f'{joint} offset', -180, 180))}
+    if not clean:
+        return None
+    return {'rows': clean, 'confirmed': False, 'twinClamp': raw.get('twinClamp') is not False}  # bevestiging nooit uit een bestand
 
 def _point(value, where):
     if not isinstance(value, (list, tuple)) or len(value) != 2:

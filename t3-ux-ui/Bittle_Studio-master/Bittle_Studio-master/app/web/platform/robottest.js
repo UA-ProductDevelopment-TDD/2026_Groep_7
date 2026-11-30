@@ -6,6 +6,7 @@
 // Kalibreren is een handeling van een mens volgens _config/veiligheid-robot.md. De stand staat in localStorage.
 import { $, h, clear, toast, api } from './ui.js';
 import { angleDiff } from '/web/bittle-link/sensors.js';
+import { servosOffQuiet } from './translation.js';
 
 const KEY = 'bittle-platform.robottest';
 const DOC_PATH = 't3-ux-ui/Bittle_Studio-master/Bittle_Studio-master/docs/robottest-overdracht.md';
@@ -398,7 +399,12 @@ export function initRobotTest(root, { robot, nav, markers, scan, selectTab }) {
       ui.logText,
       h('div', { class: 'row rt-stop' },
         button('Stop (kbalance)', () => stopNow('kbalance'), { class: 'danger', title: 'Stuurt kbalance: de robot staat weer stil' }),
-        button('Motoren uit (d)', () => stopNow('d'), { class: 'danger', title: 'Stuurt d: alle motoren uit (noodstop)' })),
+        button('Motoren uit (d)', () => stopNow('d'), { class: 'danger', title: 'Stuurt d: alle motoren uit (noodstop)' }),
+        button('Servo\'s uit zonder beweging', async () => {
+          if (!robot.connected) return toast('Verbind eerst de robot (stap 2).', true);
+          if (!confirm('Servo\'s uit zonder beweging? Er gaan commando\'s d 8 t/m d 15 en d 0 naar de robot: hij zakt door. Houd hem vast.')) return;
+          try { const sent = await servosOffQuiet(robot); toast(`${sent} commando's d <index> gestuurd. [ONBEKEND: syntax met spatie.]`); } catch (error) { toast(error.message, true); }
+        }, { class: 'danger', title: 'd 8 t/m d 15 en d 0: elke servo uit zonder naar een firmwarehouding te bewegen (kale d en kbalance doen dat wel; gevaarlijk bij een gewijzigde nulstand)' })),
       ui.busy),
     card(1, 'Veiligheid', 'Eerst de veiligheid. Zonder alle vinkjes blijven de volgende stappen uit.', ...checks, ui.lockNote),
     card(2, 'Robot verbinden', 'Verbind de robot en lees batterij en gyro. Een antwoord van de robot zet het vinkje vanzelf.',

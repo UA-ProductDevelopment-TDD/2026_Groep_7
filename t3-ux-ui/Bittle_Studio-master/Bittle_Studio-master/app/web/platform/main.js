@@ -16,6 +16,7 @@ import { initMarkers } from './markers.js';
 import { initNav } from './nav.js';
 import { initFox } from './fox.js';
 import { initRobotTest } from './robottest.js';
+import { initNulpunt } from './nulpunt.js';
 
 const twin = createTwin($('#twinView'), $('#twinOverlay'));
 const robot = createRobot();
@@ -158,6 +159,8 @@ try { initFox($('#foxPanel'), { robot }); } catch (error) { console.error('Vos-p
 const markers = initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose()['neck-joint'], isBusy: () => nav.busy() });
 // Robottest: begeleide eerste test met de echte robot; hergebruikt robot, nav, markers, scan-instellingen en de tab Gang-maker.
 try { initRobotTest($('#robottestPanel'), { robot, nav, markers, scan, selectTab }); } catch (error) { console.error('Robottest', error); }
+// Nulpunt-wizard: een mens legt het nulpunt vast en vult de vertaaltabel van de Gang-maker; alle commando's na een klik en bevestiging.
+try { initNulpunt($('#nulpuntPanel'), { robot, selectTab }); } catch (error) { console.error('Nulpunt', error); }
 
 // Robot model
 async function chooseModel(id) {

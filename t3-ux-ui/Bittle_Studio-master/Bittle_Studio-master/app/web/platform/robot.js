@@ -7,7 +7,7 @@ const SEND_EVERY_MS = 50;  // at most 20 poses a second: Bluetooth carries about
 export function createRobot() {
   const link = createLink();
   let layout = null;         // {joint: {servo, sign, offset}}
-  let pending = null, sending = false, lastSent = 0, timer = 0;
+  let pending = null, pendingDirect = false, sending = false, lastSent = 0, timer = 0;
   let mirror = false;        // true while the robot's real joint angles drive the 3D robot
   const listeners = { pose: [] };
 
@@ -21,9 +21,11 @@ export function createRobot() {
   };
 
   /** Send a pose (joint degrees) as one binary I packet; poses that come faster than the link replace each other. */
-  function sendPose(pose) {
+  function sendPose(pose, { direct = false } = {}) {
     if (!link.connected || !layout) return;
+    // direct: the angles are already robot (servo) angles, e.g. after the Gait maker's translation table; layout only gives the servo number
     pending = pose;
+    pendingDirect = direct;
     if (sending || timer) return;
     const wait = Math.max(0, lastSent + SEND_EVERY_MS - performance.now());
     timer = setTimeout(flush, wait);
@@ -32,11 +34,11 @@ export function createRobot() {
   async function flush() {
     timer = 0;
     if (!pending || !link.connected) return;
-    const pose = pending;
+    const pose = pending, direct = pendingDirect;
     pending = null;
     const pairs = [];
     for (const [joint, angle] of Object.entries(pose)) {
-      const servo = layout[joint]?.servo, value = toServo(joint, angle);
+      const servo = layout[joint]?.servo, value = direct ? Math.max(-125, Math.min(125, Math.round(angle))) : toServo(joint, angle);
       if (servo !== undefined && value !== null) pairs.push(servo, value);
     }
     if (!pairs.length) return;
@@ -49,7 +51,7 @@ export function createRobot() {
       link.dispatchEvent(new CustomEvent('log', { detail: { kind: 'ERROR', message: error.message } }));
     } finally {
       sending = false;
-      if (pending) sendPose(pending);
+      if (pending) sendPose(pending, { direct: pendingDirect });
     }
   }
 

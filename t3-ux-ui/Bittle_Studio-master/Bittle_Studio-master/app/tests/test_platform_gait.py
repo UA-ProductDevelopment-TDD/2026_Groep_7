@@ -78,3 +78,27 @@ class GaitApiTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class GaitHtmlVariantTest(unittest.TestCase):
+    """Varianten uit de Poten-keyframes-tool (conv 'html'): ruimer hoekbereik, grenzen en de vertaaltabel blijven bewaard."""
+
+    def html_gait(self, angle=-196.8):
+        key = {'phase': 0, 'angles': {KNEE: angle}}
+        variant = {'name': 'F', 'conv': 'html', 'source': 'poten-keyframes', 'cycleSeconds': 1.6,
+                   'limits': {KNEE: [-200, 200], 'onbekend': [1, 2]}, 'keyframes': [key, {**key, 'phase': 50}]}
+        return {'variants': [variant], 'vertaling': {'rows': {KNEE: {'sign': -1, 'offset': 90}, 'neck-joint': {'sign': -1}}, 'confirmed': True}}
+
+    def test_html_variant_keeps_wide_angles_and_translation(self):
+        checked = validate_gait(self.html_gait(), 'f')
+        variant = checked['variants'][0]
+        self.assertEqual((variant['conv'], variant['cycleSeconds']), ('html', 1.6))
+        self.assertEqual(variant['limits'], {KNEE: [-200.0, 200.0]})
+        self.assertEqual(variant['keyframes'][0]['angles'][KNEE], -196.8)
+        self.assertEqual(checked['vertaling']['rows'], {KNEE: {'sign': -1, 'offset': 90}})
+        self.assertFalse(checked['vertaling']['confirmed'])
+
+    def test_wide_angle_without_html_conv_is_refused(self):
+        data = self.html_gait()
+        del data['variants'][0]['conv']
+        with self.assertRaises(ValueError):
+            validate_gait(data, 'f')
