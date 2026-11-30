@@ -107,6 +107,44 @@ def validate_motion(raw, name):
                        for i, frame in enumerate(frames)]}
 
 
+def validate_gait(raw, name):
+    """Een gang-set van de Gang-maker: varianten, elk een cyclus van keyframes {phase 0-<100 (%), angles {joint: graden}}."""
+    if not isinstance(raw, dict):
+        raise ValueError('Een gang moet een JSON-object zijn')
+    variants = raw.get('variants')
+    if not isinstance(variants, list) or not 1 <= len(variants) <= 20:
+        raise ValueError('Een gang heeft 1 tot 20 varianten')
+    model = raw.get('model', 'stock')
+    if model not in MODELS:
+        raise ValueError('model moet een van deze zijn: ' + ', '.join(MODELS))
+    cleaned = []
+    for v, variant in enumerate(variants):
+        where = f'variant {v + 1}'
+        if not isinstance(variant, dict):
+            raise ValueError(f'{where} moet een object zijn')
+        keyframes = variant.get('keyframes')
+        if not isinstance(keyframes, list) or len(keyframes) > 60:
+            raise ValueError(f'{where}: hoogstens 60 standen')
+        tegen = variant.get('tegenfase') if isinstance(variant.get('tegenfase'), dict) else {}
+        diagonal = tegen.get('diagonal', 'A')
+        if diagonal not in ('A', 'B'):
+            raise ValueError(f'{where}: diagonaal moet A of B zijn')
+        frames = []
+        for k, key in enumerate(keyframes):
+            spot = f'{where} stand {k + 1}'
+            if not isinstance(key, dict):
+                raise ValueError(f'{spot} moet een object zijn')
+            frames.append({'phase': round(number(key.get('phase'), f'{spot} fase', 0, 99.99), 2),
+                           'angles': validate_pose(key.get('angles'), spot)})
+        cleaned.append({'name': text(variant.get('name'), f'{where} naam', required=True),
+                        'tegenfase': {'enabled': bool(tegen.get('enabled', False)), 'diagonal': diagonal},
+                        'keyframes': frames})
+    settings = raw.get('settings') if isinstance(raw.get('settings'), dict) else {}
+    return {'format': 'bittle-gait', 'version': 1, 'name': name, 'model': model,
+            'settings': {'frames': int(number(settings.get('frames', 16), 'frames', 8, 40)),
+                         'jump': number(settings.get('jump', 25), 'sprongdrempel', 1, 90)},
+            'variants': cleaned}
+
 def _point(value, where):
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         raise ValueError(f'{where} moet [x, y] zijn')
@@ -218,7 +256,7 @@ class Folder:
                 continue
             found.append({'name': file.stem, 'updated': file.stat().st_mtime,
                           'frames': len(document.get('frames', [])), 'model': document.get('model'),
-                          'items': len(document.get('items', []))})
+                          'items': len(document.get('items', [])), 'variants': len(document.get('variants', []))})
         return found
 
     def get(self, name):
@@ -268,6 +306,7 @@ class Store:
     def __init__(self, root=DATA):
         self.root = Path(root)
         self.motions = Folder(self.root / 'motions', validate_motion)
+        self.gaits = Folder(self.root / 'gaits', validate_gait)
         self.maps = Folder(self.root / 'maps', validate_map)
         self.layout_file = self.root / 'motor-layout.json'
         self.settings_file = self.root / 'settings.json'

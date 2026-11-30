@@ -384,6 +384,7 @@ export function initNav(root, { robot, getMap, mapApi }) {
     const hint = h('span', { class: 'note' });
     input.addEventListener('change', () => { const v = positive(input.value); if (v) stored[key] = v; else delete stored[key]; save(); refresh(); });
     ui[key] = hint;
+    ui[key + 'Input'] = input;
     return h('div', { class: 'status-row nav-setting' }, h('span', { text: label }), h('span', { class: 'inline' }, input, h('span', { text: unit }), hint));
   };
 
@@ -1373,5 +1374,17 @@ export function initNav(root, { robot, getMap, mapApi }) {
     if (name && name !== previewed) { previewed = name; try { previewPatrol(); } catch { /* ignore */ } }
   }, 1000);
 
-  return { busy, locate, driveToDock, patrol, goTo, stop, planRoute, previewPatrol };
+  /** Zet een instelling zoals het invoerveld dat doet (zelfde opslag): walk_speed_mps, turn_rate_dps of drift_cm_per_m. */
+  function setSetting(key, value) {
+    if (!['walk_speed_mps', 'turn_rate_dps', 'drift_cm_per_m'].includes(key)) return false;
+    const v = Number(value);
+    const good = key === 'drift_cm_per_m' ? Number.isFinite(v) && v >= 0 : positive(v);
+    if (!good) delete stored[key]; else stored[key] = v;
+    save();
+    const input = key === 'drift_cm_per_m' ? ui.drift : ui[key + 'Input'];
+    if (input) input.value = stored[key] ?? '';
+    refresh();
+    return true;
+  }
+  return { busy, locate, driveToDock, patrol, goTo, stop, planRoute, previewPatrol, setSetting };
 }

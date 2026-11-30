@@ -7,6 +7,7 @@ import { createRobot } from './robot.js';
 import { initControl } from './control.js';
 import { initMotions } from './motions.js';
 import { initMotors } from './motors.js';
+import { initGait } from './gait.js';
 import { initCamera } from './camera.js';
 import { initScan } from './scan.js';
 import { createEnvironment } from './environment.js';
@@ -14,6 +15,7 @@ import { initRobotStatus } from './robot-status.js';
 import { initMarkers } from './markers.js';
 import { initNav } from './nav.js';
 import { initFox } from './fox.js';
+import { initRobotTest } from './robottest.js';
 
 const twin = createTwin($('#twinView'), $('#twinOverlay'));
 const robot = createRobot();
@@ -44,6 +46,8 @@ async function playSkill(command, label) {
 
 const control = initControl($('#drivePanel'), { twin, robot, playSkill, onManualPose: manualPose });
 const motions = initMotions($('#motionsPanel'), { twin, robot, getModel: () => model, onPlayPose: manualPose });
+// Gang-maker: speelt op de 3D-robot alleen via showPose (niet naar de echte robot); de echte robot krijgt alleen wat een knop daar vraagt.
+try { initGait($('#gaitPanel'), { twin, robot, getModel: () => model, showPose: pose => control.showPose(pose) }); } catch (error) { console.error('Gang-maker', error); }
 const motors = initMotors($('#motorsPanel'), {
   robot, getModel: () => model, getPose: () => twin.pose(), onLayout: layout => robot.setLayout(layout),
 });
@@ -151,7 +155,9 @@ initCamera({
 // "Waar ben ik?": ArUco markers in the camera picture give the robot's place on the map.
 const nav = initNav($('#navPanel'), { robot, getMap: () => mapEditor, mapApi: () => mapEditor });
 try { initFox($('#foxPanel'), { robot }); } catch (error) { console.error('Vos-paneel', error); }
-initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose()['neck-joint'], isBusy: () => nav.busy() });
+const markers = initMarkers({ getMap: () => mapEditor, getNeck: () => twin.pose()['neck-joint'], isBusy: () => nav.busy() });
+// Robottest: begeleide eerste test met de echte robot; hergebruikt robot, nav, markers, scan-instellingen en de tab Gang-maker.
+try { initRobotTest($('#robottestPanel'), { robot, nav, markers, scan, selectTab }); } catch (error) { console.error('Robottest', error); }
 
 // Robot model
 async function chooseModel(id) {

@@ -126,6 +126,28 @@ def delete_motion(name: str):
     return {'deleted': name}
 
 
+# Gang-maker: sets of walking-gait variants (keyframes per variant)
+
+@app.get('/api/gaits')
+def gait_list():
+    return store.gaits.list()
+
+
+@app.get('/api/gaits/{name}')
+def gait(name: str):
+    return store.gaits.get(name)
+
+
+@app.put('/api/gaits/{name}')
+def put_gait(name: str, body: dict):
+    return store.gaits.put(name, body)
+
+
+@app.delete('/api/gaits/{name}')
+def delete_gait(name: str):
+    store.gaits.delete(name)
+    return {'deleted': name}
+
 # Maps
 
 @app.get('/api/maps')

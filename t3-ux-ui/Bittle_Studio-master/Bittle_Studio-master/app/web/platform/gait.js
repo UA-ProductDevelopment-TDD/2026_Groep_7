@@ -1,0 +1,547 @@
+// Gang-maker: van een paar met de hand gezette standen (keyframes) naar één vloeiende, herhalende gang.
+// Een variant = een cyclus van keyframes (hoeken + plek in de cyclus, 0-100%). Het gladde verloop is een periodieke
+// kubieke Hermite-curve (Catmull-Rom met ongelijke afstanden), bemonsterd op N frames. Varianten zijn te combineren
+// (gewogen gemiddelde). Afspelen: op de 3D-robot, live op de robot (I-pakketten, traag) of als firmware-skill (K + T).
+// De software stuurt alleen naar de robot op een klik, en pas na het vinkje "Robot staat vrij van de grond".
+// Geen kalibratiecommando's hier. Stop = de bestaande stop van de link (kbalance).
+import { h, clear, toast, api, round, JOINT_NAMES } from './ui.js';
+
+// ---- Rekenwerk (zonder DOM, los te testen) ------------------------------------------------------------------------
+
+/** De 8 pootgewrichten (de nek doet niet mee). */
+export const GAIT_JOINTS = ['left-front-shoulder-joint', 'left-front-knee-joint', 'right-front-shoulder-joint', 'right-front-knee-joint',
+  'left-back-shoulder-joint', 'left-back-knee-joint', 'right-back-shoulder-joint', 'right-back-knee-joint'];
+/** Diagonalen (draf): A = linksvoor + rechtsachter, B = rechtsvoor + linksachter. */
+export const DIAGONALS = { A: ['left-front', 'right-back'], B: ['right-front', 'left-back'] };
+const SHORT = { 'left-front': 'LV', 'right-front': 'RV', 'left-back': 'LA', 'right-back': 'RA' };
+
+/** De poot aan de andere kant van het lijf (links <-> rechts), zelfde voor/achter: LV<->RV, RA<->LA. */
+export const partner = joint => joint.replace(/^(left|right)/, side => (side === 'left' ? 'right' : 'left'));
+export const jointsOf = diagonal => GAIT_JOINTS.filter(joint => DIAGONALS[diagonal].some(leg => joint.startsWith(leg)));
+export const recordedJoints = variant => (variant.tegenfase?.enabled ? jointsOf(variant.tegenfase.diagonal) : GAIT_JOINTS);
+export const shortName = joint => `${SHORT[joint.replace(/-(shoulder|knee)-joint$/, '')]} ${joint.includes('shoulder') ? 'schouder' : 'knie'}`;
+
+const wrap = t => ((t % 1) + 1) % 1;
+const clampJoint = (limits, joint, value) => {
+  const [lower, upper] = limits[joint] || [-180, 180];
+  return Math.min(upper, Math.max(lower, value));
+};
+
+/** Waarde van een periodieke gladde curve door punten [{t (0..1, oplopend), v}] op tijd t. */
+export function curveAt(points, time) {
+  const n = points.length;
+  if (!n) return 0;
+  if (n === 1) return points[0].v;
+  const t = wrap(time);
+  let i = n - 1;
+  for (let k = 0; k < n; k++) { if (points[k].t <= t) i = k; else break; }
+  const j = (i + 1) % n, t0 = points[i].t, t1 = points[j].t + (j <= i ? 1 : 0), tt = t < t0 ? t + 1 : t;
+  const span = Math.max(1e-6, t1 - t0), u = (tt - t0) / span;
+  const tangent = k => {  // richting door de buren, over de periode heen
+    const before = (k - 1 + n) % n, after = (k + 1) % n;
+    const tb = points[before].t - (k === 0 ? 1 : 0), ta = points[after].t + (k === n - 1 ? 1 : 0);
+    return (points[after].v - points[before].v) / Math.max(1e-6, ta - tb);
+  };
+  const m0 = tangent(i), m1 = tangent(j), u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * points[i].v + (u3 - 2 * u2 + u) * span * m0 + (-2 * u3 + 3 * u2) * points[j].v + (u3 - u2) * span * m1;
+}
+
+/** De punten per gewricht van een variant: {joint: [{t, v}]} voor de opgenomen gewrichten. */
+export function curvePoints(variant) {
+  const keys = [...variant.keyframes].sort((a, b) => a.phase - b.phase);
+  return Object.fromEntries(recordedJoints(variant).map(joint => [joint,
+    keys.filter(key => Number.isFinite(key.angles?.[joint])).map(key => ({ t: key.phase / 100, v: key.angles[joint] }))]));
+}
+
+/** Eén pose (alle 8 gewrichten, geklemd op de limieten) op fase 0..1. Met tegenfase volgt de andere diagonaal 50% later. */
+export function poseAt(variant, curves, phase, limits) {
+  const pose = {};
+  for (const joint of GAIT_JOINTS) {
+    const own = curves[joint];
+    const value = own ? curveAt(own, phase) : curveAt(curves[partner(joint)] || [], phase + .5);
+    pose[joint] = round(clampJoint(limits, joint, value), 2);
+  }
+  return pose;
+}
+
+/** De cyclus als N frames (poses), op gelijke afstanden in de fase. */
+export function sampleVariant(variant, frames, limits) {
+  const curves = curvePoints(variant);
+  return Array.from({ length: frames }, (_, i) => poseAt(variant, curves, i / frames, limits));
+}
+
+/** Sprongen groter dan `limit` graden tussen twee opeenvolgende frames (ook van het laatste naar het eerste). */
+export function findJumps(frames, limit) {
+  const found = [];
+  for (const joint of GAIT_JOINTS) {
+    let worst = null;
+    frames.forEach((frame, i) => {
+      const delta = Math.abs(frames[(i + 1) % frames.length][joint] - frame[joint]);
+      if (delta > limit && (!worst || delta > worst.delta)) worst = { joint, frame: i, delta: round(delta, 1) };
+    });
+    if (worst && frames.length > 1) found.push(worst);
+  }
+  return found;
+}
+
+/** Gewogen gemiddelde van varianten, na normalisatie op de cyclus (elk op N frames gebracht). Geeft een nieuwe variant. */
+export function combineVariants(items, frames, limits) {
+  const total = items.reduce((sum, item) => sum + item.weight, 0);
+  if (items.length < 2 || !(total > 0)) throw new Error('Kies minstens twee varianten met een gewicht boven 0.');
+  const samples = items.map(item => sampleVariant(item.variant, frames, limits));
+  const keyframes = Array.from({ length: frames }, (_, i) => ({
+    phase: round(i / frames * 100, 2),
+    angles: Object.fromEntries(GAIT_JOINTS.map(joint => [joint,
+      round(clampJoint(limits, joint, items.reduce((sum, item, k) => sum + item.weight * samples[k][i][joint], 0) / total), 1)])),
+  }));
+  return { name: 'gecombineerd', tegenfase: { enabled: false, diagonal: 'A' }, keyframes };
+}
+
+/** K-pakket (OpenCat-skill, gang in lus) zoals app/motion_export.py firmware_skill het bouwt; 16 servohoeken per frame. */
+export function buildSkill(frames, layout, toServo, hz) {
+  const n = frames.length;
+  if (n < 2 || n > 119) throw new Error('Een skill heeft 2 tot 119 frames.');
+  const data = [-n, 0, 0, 1, 0, n - 1, -1];
+  let previous = null;
+  for (const frame of frames) {
+    const angles = Array(16).fill(0);
+    for (const joint of GAIT_JOINTS) {
+      const servo = layout?.[joint]?.servo, value = toServo(joint, frame[joint]);
+      if (servo === undefined || value === null) throw new Error('Het motorplan mist een gewricht: kijk in het tabblad Motoren.');
+      angles[servo] = value;
+    }
+    previous = previous || angles;
+    const delta = Math.max(...angles.map((angle, k) => Math.abs(angle - previous[k])));
+    data.push(...angles, Math.max(1, Math.min(125, Math.ceil(delta * .02 * hz))), 0, 0, 0);
+    previous = angles;
+  }
+  if (!data.every(value => Number.isInteger(value) && value >= -128 && value <= 127)) throw new Error('De skill bevat een waarde buiten het bereik van een byte.');
+  return data;
+}
+
+/** Maakt van willekeurige (geïmporteerde) data een geldige variant; ontbrekende hoeken worden 0. */
+export function cleanVariant(raw, index = 0) {
+  const num = (value, fallback) => (Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value) : fallback);
+  const keyframes = (Array.isArray(raw?.keyframes) ? raw.keyframes : []).slice(0, 60).map(key => ({
+    phase: round(Math.min(99.99, Math.max(0, num(key?.phase, 0))), 2),
+    angles: Object.fromEntries(GAIT_JOINTS.map(joint => [joint, round(Math.min(180, Math.max(-180, num(key?.angles?.[joint], 0))), 1)])),
+  }));
+  return { name: String(raw?.name || `variant ${index + 1}`).slice(0, 60), keyframes,
+    tegenfase: { enabled: !!raw?.tegenfase?.enabled, diagonal: raw?.tegenfase?.diagonal === 'B' ? 'B' : 'A' } };
+}
+
+// ---- Tabblad ------------------------------------------------------------------------------------------------------
+
+const SVG = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, ...children) => {
+  const node = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+};
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export function initGait(root, { twin, robot, getModel, showPose }) {
+  let variants = [newVariant('variant 1')];
+  let active = 0;
+  let setName = '';
+  let dirty = false;
+  let live = 0;            // loopt "Live op robot" (teller zodat een oude lus stopt)
+  const settings = { frames: 16, jump: 25, speed: 1, fps: 4 };
+  const weights = new Map();   // variant -> { on, weight }
+
+  function newVariant(name) { return { name, keyframes: [], tegenfase: { enabled: false, diagonal: 'A' } }; }
+  const variant = () => variants[active];
+  const limits = () => twin.limits();
+  const mark = () => { dirty = true; saveButton.textContent = 'Opslaan ●'; };
+  const sampled = () => (variant().keyframes.length ? sampleVariant(variant(), settings.frames, limits()) : []);
+
+  // --- bouwstenen
+  const mkButton = (label, action, props = {}) => h('button', { type: 'button', onclick: action, ...props }, label);
+  const variantList = h('ul', { class: 'saved gm-variants', 'aria-label': 'Varianten' });
+  const combineBox = h('div');
+  const tableBox = h('div', { class: 'gm-tablewrap' });
+  const chartBox = h('div', { class: 'gm-charts' });
+  const warnBox = h('p', { class: 'note', role: 'status' });
+  const tegen = h('input', { type: 'checkbox' });
+  const diagonal = h('select', { 'aria-label': 'Opgenomen diagonaal' },
+    h('option', { value: 'A', text: 'A: linksvoor + rechtsachter' }), h('option', { value: 'B', text: 'B: rechtsvoor + linksachter' }));
+  const liveButton = h('button', { type: 'button', 'aria-pressed': 'false', onclick: toggleLiveRead,
+    title: 'De servo\'s worden slap: beweeg de poten met de hand, de 3D-robot doet mee' }, 'Live meelezen');
+  const free = h('input', { type: 'checkbox', id: 'gaitFree' });
+  const scrub = h('input', { type: 'range', min: 0, max: 100, step: 1, value: 0, 'aria-label': 'Fase in de cyclus' });
+  const scrubLabel = h('b', { text: '0%' });
+  const setNameInput = h('input', { type: 'text', maxlength: 60, placeholder: 'bv. spinnengang-1', 'aria-label': 'Naam van de gang-set' });
+  setNameInput.addEventListener('input', () => { setName = setNameInput.value; });
+  const saveButton = mkButton('Opslaan', save, { class: 'primary' });
+  const savedList = h('ul', { class: 'saved' });
+  const fileInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
+  const playTwin = mkButton('▶ Op 3D-robot', playOnTwin, { class: 'primary' });
+  const info = h('p', { class: 'note', role: 'status' });
+
+  function number(label, key, min, max, step, onChange = () => {}) {
+    const input = h('input', { type: 'number', min, max, step, value: settings[key], 'aria-label': label });
+    input.addEventListener('change', () => {
+      const value = Number(input.value);
+      if (Number.isFinite(value) && value >= min && value <= max) { settings[key] = value; onChange(); } else input.value = settings[key];
+    });
+    return h('label', { class: 'gm-field' }, label, input);
+  }
+
+  tegen.addEventListener('change', () => {
+    const v = variant();
+    if (!tegen.checked && v.tegenfase.enabled) {   // de andere diagonaal krijgt de afgeleide waarden als echte hoeken
+      const curves = curvePoints(v);
+      for (const key of v.keyframes) for (const joint of GAIT_JOINTS) {
+        if (!curves[joint]) key.angles[joint] = round(curveAt(curves[partner(joint)], key.phase / 100 + .5), 1);
+      }
+    }
+    v.tegenfase.enabled = tegen.checked;
+    mark(); render();
+  });
+  diagonal.addEventListener('change', () => { variant().tegenfase.diagonal = diagonal.value; mark(); render(); });
+  scrub.addEventListener('input', () => {
+    scrubLabel.textContent = `${scrub.value}%`;
+    if (!variant().keyframes.length) return;
+    twin.stop();
+    const pose = poseAt(variant(), curvePoints(variant()), Number(scrub.value) / 100, limits());
+    twin.setPose(pose);
+    showPose(twin.pose());
+  });
+
+  // --- varianten
+  function renderVariants() {
+    clear(variantList, variants.map((item, index) => h('li', { class: index === active ? 'current' : '' },
+      h('label', { class: 'check' }, h('input', { type: 'radio', name: 'gaitVariant', checked: index === active, onchange: () => { active = index; render(); } }),
+        h('span', { text: item.name }), h('small', { class: 'note', text: ` ${item.keyframes.length} stand${item.keyframes.length === 1 ? '' : 'en'}` })))));
+    clear(combineBox, variants.map(item => {
+      const entry = weights.get(item) || { on: false, weight: 1 };
+      weights.set(item, entry);
+      const box = h('input', { type: 'checkbox', checked: entry.on, 'aria-label': `Combineer ${item.name}` });
+      const range = h('input', { type: 'range', min: 0, max: 100, step: 5, value: entry.weight * 100, 'aria-label': `Gewicht ${item.name}` });
+      const out = h('b', { text: `${Math.round(entry.weight * 100)}%` });
+      box.addEventListener('change', () => { entry.on = box.checked; });
+      range.addEventListener('input', () => { entry.weight = Number(range.value) / 100; out.textContent = `${range.value}%`; });
+      return h('div', { class: 'gm-weight' }, h('label', { class: 'check' }, box, item.name), range, out);
+    }));
+  }
+
+  function addVariant(item) { variants.push(item); active = variants.length - 1; mark(); render(); }
+  function rename() {
+    const value = prompt('Nieuwe naam van de variant:', variant().name);
+    if (value && value.trim()) { variant().name = value.trim().slice(0, 60); mark(); render(); }
+  }
+  function duplicate() { addVariant({ ...structuredClone(variant()), name: `${variant().name} (kopie)`.slice(0, 60) }); }
+  function removeVariant() {
+    if (variants.length === 1) return toast('Er moet minstens één variant blijven.', true);
+    if (!confirm(`Variant "${variant().name}" verwijderen?`)) return;
+    weights.delete(variant());
+    variants.splice(active, 1);
+    active = Math.max(0, active - 1);
+    mark(); render();
+  }
+  function combine() {
+    try {
+      const items = variants.filter(item => weights.get(item)?.on).map(item => ({ variant: item, weight: weights.get(item).weight }));
+      const made = combineVariants(items, settings.frames, limits());
+      addVariant(made);
+      toast(`Variant "gecombineerd" gemaakt uit ${items.length} varianten (${settings.frames} frames).`);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  // --- keyframes
+  const pose = () => Object.fromEntries(GAIT_JOINTS.map(joint => [joint, round(twin.pose()[joint] ?? 0, 1)]));
+  function addKeyframe() {
+    const v = variant();
+    if (v.keyframes.length >= 60) return toast('Een variant heeft hoogstens 60 standen.', true);
+    // Voorstel voor de fase: gelijkmatig verdeeld over de cyclus.
+    const phases = v.keyframes.map(key => key.phase);
+    const phase = phases.length ? round(Math.min(99, Math.max(...phases) + 100 / (phases.length + 1)), 1) : 0;
+    v.keyframes.push({ phase, angles: pose() });
+    mark(); render();
+    toast(`Stand toegevoegd op ${phase}%. Pas de fase in de tabel aan als dat nodig is.`);
+  }
+  const sortKeys = () => { variant().keyframes.sort((a, b) => a.phase - b.phase); mark(); render(); };
+
+  function renderTable() {
+    const v = variant(), joints = recordedJoints(v);
+    if (!v.keyframes.length) return clear(tableBox, h('p', { class: 'note', text: 'Nog geen standen. Zet de robot (of de schuiven bij Besturen) in een stand en klik op "Neem huidige stand".' }));
+    const head = h('tr', null, h('th', { text: 'Fase %' }), joints.map(joint => h('th', { text: shortName(joint), title: JOINT_NAMES[joint] })), h('th'));
+    const rows = v.keyframes.map((key, index) => {
+      const cell = (value, onChange, min, max, label) => {
+        const input = h('input', { type: 'number', min, max, step: .5, value, 'aria-label': label });
+        input.addEventListener('change', () => {
+          const n = Number(input.value);
+          if (Number.isFinite(n) && n >= min && n <= max) { onChange(n); mark(); render(); } else input.value = value;
+        });
+        return h('td', null, input);
+      };
+      const act = (label, title, action) => h('button', { type: 'button', title, 'aria-label': `${title}, stand ${index + 1}`, onclick: action }, label);
+      return h('tr', null,
+        cell(key.phase, n => { key.phase = Math.min(99.99, n); }, 0, 99.99, `Fase van stand ${index + 1} (%)`),
+        joints.map(joint => cell(key.angles[joint], n => { key.angles[joint] = n; }, -180, 180, `${JOINT_NAMES[joint]}, stand ${index + 1} (graden)`)),
+        h('td', { class: 'gm-acts' },
+          act('👁', 'Toon op de 3D-robot', () => { twin.stop(); twin.setPose(key.angles); showPose(twin.pose()); }),
+          act('⟳', 'Vervang door de huidige stand', () => { key.angles = pose(); mark(); render(); }),
+          act('✕', 'Verwijder', () => { v.keyframes.splice(index, 1); mark(); render(); })));
+    });
+    clear(tableBox, h('table', { class: 'gm-table' }, h('thead', null, head), h('tbody', null, rows)));
+  }
+
+  // --- grafiek per gewricht
+  function renderCharts(frames, jumps) {
+    const v = variant();
+    if (!v.keyframes.length) return clear(chartBox);
+    const curves = curvePoints(v), lim = limits(), jumpJoints = new Set(jumps.map(jump => jump.joint));
+    clear(chartBox, GAIT_JOINTS.map(joint => {
+      const [lo, hi] = lim[joint] || [-90, 90], W = 150, H = 56;
+      const x = phase => 4 + phase * (W - 8), y = value => 4 + (hi - value) / Math.max(1, hi - lo) * (H - 8);
+      const own = curves[joint], source = own || curves[partner(joint)] || [];
+      const path = Array.from({ length: 81 }, (_, i) => {
+        const phase = i / 80;
+        const value = clampJoint(lim, joint, own ? curveAt(own, phase) : curveAt(source, phase + .5));
+        return `${x(phase).toFixed(1)},${y(value).toFixed(1)}`;
+      }).join(' ');
+      const dots = (own || []).map(point => svg('circle', { cx: x(point.t), cy: y(clampJoint(lim, joint, point.v)), r: 3, class: 'gm-dot' }));
+      const frameDots = frames.map((frame, i) => svg('circle', { cx: x(i / frames.length), cy: y(frame[joint]), r: 1.4, class: 'gm-frame' }));
+      return h('figure', { class: 'gm-chart' + (jumpJoints.has(joint) ? ' warn' : '') },
+        svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Verloop van ${JOINT_NAMES[joint]}` },
+          svg('line', { x1: 4, x2: W - 4, y1: y(0), y2: y(0), class: 'gm-zero' }),
+          svg('polyline', { points: path, class: 'gm-line' + (own ? '' : ' derived') }), frameDots, dots),
+        h('figcaption', { text: `${shortName(joint)}${own ? '' : ' (tegenfase)'}` }));
+    }));
+  }
+
+  function renderWarnings(frames, jumps) {
+    if (!frames.length) { warnBox.textContent = ''; warnBox.className = 'note'; return; }
+    if (!jumps.length) { warnBox.textContent = `Geen sprongen boven ${settings.jump}° tussen twee frames (${frames.length} frames).`; warnBox.className = 'note'; return; }
+    warnBox.className = 'note error-text';
+    warnBox.textContent = `Let op, sprong boven ${settings.jump}° tussen twee frames: ` + jumps.map(j => `${shortName(j.joint)} ${j.delta}° (bij frame ${j.frame + 1}→${(j.frame + 1) % frames.length + 1})`).join('; ')
+      + '. Meer frames, een extra stand of een andere fase maakt het vloeiender.';
+  }
+
+  function render() {
+    tegen.checked = variant().tegenfase.enabled;
+    diagonal.value = variant().tegenfase.diagonal;
+    diagonal.disabled = !tegen.checked;
+    setNameInput.value = setName;
+    renderVariants();
+    renderTable();
+    const frames = sampled(), jumps = frames.length ? findJumps(frames, settings.jump) : [];
+    renderCharts(frames, jumps);
+    renderWarnings(frames, jumps);
+  }
+
+  // --- de echte robot lezen (zelfde acties als het tabblad Bewegingen); servo's worden slap, dus eerst het vinkje
+  function gate(what) {
+    if (!robot.connected) { toast(`Verbind eerst de robot (of kies Test) om ${what}.`, true); return false; }
+    if (!free.checked) { toast('Vink eerst aan: "Robot staat vrij van de grond / op een standaard".', true); free.focus(); return false; }
+    return true;
+  }
+  async function readOnce() {
+    if (!gate('de poten te lezen')) return;
+    try { await robot.readOnce(); toast('Poten gelezen: de 3D-robot staat nu zoals de echte.'); } catch (error) { toast(error.message, true); }
+  }
+  async function toggleLiveRead() {
+    try {
+      if (robot.mirroring) {
+        await robot.stopReading();
+        liveButton.setAttribute('aria-pressed', 'false');
+        toast('Live meelezen gestopt: de servo\'s houden deze houding vast.');
+      } else {
+        if (!gate('live mee te lezen')) return;
+        await robot.readLive();
+        liveButton.setAttribute('aria-pressed', 'true');
+        toast('Beweeg de poten met de hand; klik "Neem huidige stand" bij elke stand die je wilt bewaren.');
+      }
+    } catch (error) { toast(error.message, true); }
+  }
+
+  // --- afspelen
+  function playable(needFrames = 2) {
+    const frames = sampled();
+    if (variant().keyframes.length < 2 || frames.length < needFrames) { toast('Maak eerst minstens twee standen.', true); return null; }
+    return frames;
+  }
+  function robotGate(frames, what) {
+    if (!gate(what)) return false;
+    const jumps = findJumps(frames, settings.jump);
+    return !jumps.length || confirm(`Er zijn sprongen boven ${settings.jump}° tussen frames (${jumps.map(j => shortName(j.joint)).join(', ')}). Toch doorgaan?`);
+  }
+
+  function playOnTwin() {
+    const frames = playable();
+    if (!frames) return;
+    stopLive();
+    const seconds = 2 / settings.speed / frames.length;   // een cyclus duurt 2 s bij snelheid x1
+    twin.play({ segments: frames.map(frame => [seconds, frame]), loop_from: 0, ease: false }, { onPose: showPose });  // alleen de 3D-robot, niet de echte
+    info.textContent = `Speelt "${variant().name}" in een lus op de 3D-robot (cyclus ${(2 / settings.speed).toFixed(1)} s). Stop met de rode knop.`;
+  }
+
+  async function playLive() {
+    const frames = playable();
+    if (!frames || !robotGate(frames, 'live te spelen')) return;
+    if (robot.mirroring) await robot.stopReading();
+    twin.stop();
+    const id = ++live, interval = 1000 / settings.fps;
+    info.textContent = `Live op robot: ${settings.fps} frames/s, ${frames.length} frames per cyclus, lus tot Stop.`;
+    let i = 0;
+    while (id === live && robot.connected) {
+      const frame = frames[i++ % frames.length];
+      twin.setPose(frame);
+      showPose(twin.pose());
+      robot.sendPose(frame);    // de bestaande I-streaming van de robot-laag (hoogstens 20 pakketten per seconde)
+      await sleep(interval);
+    }
+    if (id === live) { live = 0; info.textContent = 'Live afspelen gestopt (verbinding weg).'; }
+  }
+  function stopLive() { live++; }
+
+  async function uploadSkill() {
+    const frames = playable();
+    if (!frames || !robotGate(frames, 'de skill te uploaden')) return;
+    try {
+      const hz = Math.min(20, settings.fps);
+      const data = buildSkill(frames, robot.layout, robot.toServo, hz);
+      if (robot.mirroring) await robot.stopReading();
+      stopLive(); twin.stop();
+      await robot.link.uploadSkill(data, `Gang-maker · ${variant().name}`, 'Gang-maker');
+      toast(`Skill geüpload (${data.length + 2} bytes, ${frames.length} frames). Klik nu "Speel skill af (T)".`);
+      info.textContent = 'Skill staat in de robot. Speel af met "Speel skill af (T)"; Stop of een ander commando stopt hem.';
+    } catch (error) { toast(error.message, true); }
+  }
+  async function playSkillT() {
+    if (!gate('de skill af te spelen')) return;
+    try { stopLive(); twin.stop(); await robot.command('T'); toast('Commando T gestuurd: de laatst geüploade skill.'); } catch (error) { toast(error.message, true); }
+  }
+
+  /** Rode Stop: stopt de eigen lussen, wacht tot geen pose meer in de rij staat en vraagt de robot om balans (kbalance). */
+  async function stopAll() {
+    stopLive(); twin.stop();
+    info.textContent = 'Gestopt.';
+    if (!robot.connected) return;
+    await sleep(120);
+    try { await robot.link.stop(); toast('Stop: de robot krijgt de balanshouding.'); } catch (error) { toast(error.message, true); }
+  }
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !root.closest('[role=tabpanel]')?.hidden) stopAll(); });
+
+  // --- opslaan, laden, export, import
+  const document_ = () => ({ format: 'bittle-gait', version: 1, name: setName, model: getModel(), settings: { ...settings }, variants });
+  async function save() {
+    setName = setNameInput.value.trim();
+    if (!setName) { setNameInput.focus(); return toast('Geef de gang-set eerst een naam.', true); }
+    try {
+      const saved = await api(`/api/gaits/${encodeURIComponent(setName)}`, 'PUT', document_());
+      dirty = false; saveButton.textContent = 'Opslaan';
+      toast(`Gang-set "${saved.name}" opgeslagen.`);
+      refresh();
+    } catch (error) { toast(error.message, true); }
+  }
+  function load(data, name) {
+    if (!Array.isArray(data?.variants) || !data.variants.length) throw new Error('Geen geldig gang-bestand: er zijn geen varianten.');
+    variants = data.variants.slice(0, 20).map(cleanVariant);
+    for (const key of ['frames', 'jump']) if (Number.isFinite(data.settings?.[key])) settings[key] = data.settings[key];
+    settings.frames = Math.min(40, Math.max(8, Math.round(settings.frames)));
+    active = 0; weights.clear(); setName = name ?? data.name ?? '';
+    renderSettings(); render();
+  }
+  async function open(name) {
+    if (dirty && !confirm('Niet opgeslagen wijzigingen weggooien en een andere gang-set openen?')) return;
+    try {
+      const data = await api(`/api/gaits/${encodeURIComponent(name)}`);
+      load(data, data.name); dirty = false; saveButton.textContent = 'Opslaan';
+      if (data.model !== getModel()) toast(`Let op: deze gang is gemaakt voor het model "${data.model}".`);
+    } catch (error) { toast(error.message, true); }
+  }
+  async function remove(name) {
+    if (!confirm(`Gang-set "${name}" verwijderen?`)) return;
+    try { await api(`/api/gaits/${encodeURIComponent(name)}`, 'DELETE'); refresh(); } catch (error) { toast(error.message, true); }
+  }
+  async function refresh() {
+    try {
+      const sets = await api('/api/gaits');
+      clear(savedList, sets.length ? sets.map(item => h('li', null,
+        h('span', null, item.name, h('small', { text: `${item.variants} variant${item.variants === 1 ? '' : 'en'} · ${item.model}` })),
+        h('span', { class: 'row' }, mkButton('Openen', () => open(item.name)),
+          mkButton('✕', () => remove(item.name), { class: 'danger', 'aria-label': `Verwijder ${item.name}` }))))
+        : h('li', { class: 'note', text: 'Nog geen bewaarde gang-sets.' }));
+    } catch (error) { clear(savedList, h('li', { class: 'error-text', text: error.message })); }
+  }
+  function download() {
+    const blob = new Blob([JSON.stringify(document_(), null, 1)], { type: 'application/json' });
+    const link = h('a', { href: URL.createObjectURL(blob), download: `${setName || 'gang'}.json` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    try { load(JSON.parse(await file.text()), file.name.replace(/\.json$/i, '')); mark(); toast('Gang-bestand geladen.'); } catch (error) { toast(`Importeren lukt niet: ${error.message}`, true); }
+  });
+
+  // --- instellingen (frames, drempel, snelheid)
+  const settingsBox = h('div', { class: 'row' });
+  function renderSettings() {
+    clear(settingsBox,
+      number('Frames (8-40)', 'frames', 8, 40, 1, () => { settings.frames = Math.round(settings.frames); render(); }),
+      number('Sprongdrempel (°)', 'jump', 1, 90, 1, render));
+  }
+  renderSettings();
+  const speedInput = h('input', { type: 'range', min: .25, max: 2, step: .25, value: 1, 'aria-label': 'Snelheid op de 3D-robot' });
+  const speedOut = h('b', { text: '×1' });
+  speedInput.addEventListener('input', () => {
+    settings.speed = Number(speedInput.value); speedOut.textContent = `×${settings.speed}`;
+    if (twin.playing && info.textContent.includes('3D-robot')) playOnTwin();
+  });
+  const fpsInput = h('input', { type: 'number', min: 1, max: 15, step: 1, value: settings.fps, 'aria-label': 'Frames per seconde voor live en skill' });
+  fpsInput.addEventListener('change', () => {
+    const value = Number(fpsInput.value);
+    if (value >= 1 && value <= 15) settings.fps = value; else fpsInput.value = settings.fps;
+  });
+
+  clear(root,
+    h('h3', { text: 'Varianten' }),
+    variantList,
+    h('div', { class: 'row' }, mkButton('Nieuw', () => addVariant(newVariant(`variant ${variants.length + 1}`))), mkButton('Hernoemen', rename),
+      mkButton('Dupliceren', duplicate), mkButton('Verwijderen', removeVariant, { class: 'danger' })),
+    h('h3', { text: 'Standen opnemen' }),
+    h('label', { class: 'check', title: 'Je neemt de poten van één diagonaal op; de andere diagonaal loopt automatisch 50% later (draf)' }, tegen, 'Tegenfase: neem één diagonaal op'),
+    diagonal,
+    h('p', { class: 'note', text: 'Tegenfase: linksvoor en rechtsachter zijn diagonaal A, rechtsvoor en linksachter B. De andere diagonaal krijgt dezelfde hoeken 50% van de cyclus later. [ONBEKEND: of links en rechts op de echte robot met gelijke hoeken dezelfde beweging geven; controleer dit op de 3D-robot en de robot.]' }),
+    h('div', { class: 'grid2' },
+      mkButton('+ Neem huidige stand', addKeyframe, { class: 'primary', title: 'Neemt de stand van de schuiven (Besturen) of van de live uitgelezen robot' }),
+      mkButton('Sorteer op fase', sortKeys),
+      mkButton('Lees echte poten', readOnce, { title: 'Leest de hoeken van de echte poten één keer' }), liveButton),
+    h('p', { class: 'note', text: 'Zet een stand met de schuiven (tabblad Besturen) of met "Live meelezen" (servo\'s slap, beweeg de poten met de hand) en neem hem op. Fase 0% tot 100% is één stap van de cyclus.' }),
+    tableBox,
+    h('h3', { text: 'Vloeiend maken' }),
+    settingsBox,
+    warnBox,
+    chartBox,
+    h('div', { class: 'row' }, h('label', { class: 'check' }, 'Fase', scrub, scrubLabel)),
+    h('p', { class: 'note', text: 'Lijn = gladde curve, grote stippen = jouw standen, kleine stippen = de frames die worden afgespeeld. Alle hoeken blijven binnen de limieten van de gewrichten.' }),
+    h('h3', { text: 'Combineren' }),
+    combineBox,
+    mkButton('Combineer aangevinkte varianten', combine),
+    h('p', { class: 'note', text: 'Gewogen gemiddelde na het op dezelfde cyclus brengen (zelfde aantal frames). Geeft een nieuwe variant "gecombineerd". Zet de varianten zelf op dezelfde fase-start, anders middel je verschoven bewegingen.' }),
+    h('h3', { text: 'Afspelen' }),
+    h('label', { class: 'check gm-free' }, free, 'Robot staat vrij van de grond / op een standaard'),
+    h('div', { class: 'row' }, playTwin, h('label', { class: 'check' }, 'Snelheid', speedInput, speedOut)),
+    h('div', { class: 'row' }, mkButton('Live op robot (traag)', playLive, { title: 'Stuurt de frames één voor één (I-pakketten) in een lus tot Stop' }),
+      h('label', { class: 'check' }, fpsInput, 'frames/s')),
+    h('div', { class: 'grid2' }, mkButton('Upload als skill (K)', uploadSkill), mkButton('Speel skill af (T)', playSkillT)),
+    h('p', { class: 'note', text: 'K-formaat komt uit Bittle Studio, nog niet bevestigd op de echte robot; werkt het niet, gebruik Live op robot.' }),
+    h('button', { type: 'button', class: 'gm-stop', onclick: stopAll, title: 'Stopt alles en vraagt de robot om de balanshouding (ook Esc)' }, '■ STOP'),
+    info,
+    h('h3', { text: 'Opslaan' }),
+    h('div', { class: 'row' }, setNameInput, saveButton,
+      mkButton('Export', download, { title: 'Download als JSON-bestand' }), mkButton('Import', () => fileInput.click()), fileInput),
+    h('h3', { text: 'Bewaarde gang-sets' }), savedList);
+
+  render();
+  refresh();
+  return { refresh };
+}

@@ -399,5 +399,7 @@ export function initScan(root, { robot, twin, playSkill, onPose, mapApi, onScans
       }
     },
     refreshMotions: () => settings && renderSettings(),
+    /** De instellingen zijn elders gewijzigd (bv. Robottest): opnieuw laden. */
+    async reloadSettings() { settings = await api('/api/settings'); renderSettings(); },
   };
 }
