@@ -307,6 +307,13 @@ export const GANG_SPECS = [
     summary: 'vorm van Gang 2, voorknie binnen -75, 12 frames, diagonale draf' },
   { key: 'gang6', name: 'Gang 6 (krab golf)', frames: 16, order: GANG_GOLF, duty: .75, H: 140, xcF: 20, xcR: -20, stride: 58, lift: 17, kFront: -1, kRear: 1, cycleSeconds: 1.6, fps: 10,
     summary: 'vorm van Gang 2, golfvolgorde LA-LV-RA-RV, altijd 3 voeten op de grond' },
+  // Gang 7: Gang 3 geoptimaliseerd in simulatie (dev-tools/gait_lab.py, docs/loop-training.md): lage wrijving + randomization.
+  // Lager lichaam, achtervoeten verder naar achter, kortere snellere pas, 70% steun, achterpoot 6% na de diagonale voorpoot.
+  { key: 'gang7', name: 'Gang 7 (sim-geoptimaliseerd)', frames: 16, order: { LV: 0, RA: .06, RV: .5, LA: .56 }, duty: .7, H: 132, xcF: 24, xcR: -45, stride: 30, lift: 12, kFront: -1, kRear: 1, cycleSeconds: .615, fps: 26,
+    summary: 'Gang 3 geoptimaliseerd in de sim bij lage grip: lager, korte snelle pas, 70% steun, achterpoot iets later; sim ca. 4 cm/s bij lage wrijving, half zo veel kanteling als Gang 3' },
+  // Gang 7b: zelfde optimalisatie, maar voor-onderbenen naar voor (kFront +1, familie van Gang 4). Voet tot 26 mm voorbij de eigen schouder.
+  { key: 'gang7b', name: 'Gang 7b (sim, voorknieën naar voor)', frames: 16, order: { LV: 0, RA: .06, RV: .5, LA: .56 }, duty: .75, H: 122, xcF: -6, xcR: -31, stride: 40, lift: 22, kFront: 1, kRear: 1, cycleSeconds: .615, fps: 26,
+    summary: 'zelfde optimalisatie met voor-onderbenen naar voor (zoals Gang 4): laag (122 mm), hogere zwaai; sim ca. 6,5 cm/s bij lage wrijving, maar andere houding dan Gang 3' },
 ];
 
 /** Bouwt een ingebouwde gang (conv 'robot', zonder klemmen: elke hoek valt binnen GANG_BOUNDS, anders een fout). */

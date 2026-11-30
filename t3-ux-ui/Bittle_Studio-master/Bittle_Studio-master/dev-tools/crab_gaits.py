@@ -1,4 +1,6 @@
-﻿"""Three hand-tuned "crab" gaits (trot / crawl / amble) for Bittle with the Try 2 legs: IK foot paths, PyBullet run with the coop-sim servo model, metrics, GIF + PNG strip + JSON per variant.
+﻿"""VEROUDERD (2026-11-30): flips the front lower legs and uses the old coop sign convention, not team-nul. Use dev-tools/gait_lab.py.
+
+Three hand-tuned "crab" gaits (trot / crawl / amble) for Bittle with the Try 2 legs: IK foot paths, PyBullet run with the coop-sim servo model, metrics, GIF + PNG strip + JSON per variant.
 
 Usage (from anywhere): .venv\\Scripts\\python.exe dev-tools\\crab_gaits.py [outdir] [variant ...]   (variants: A_draf B_kruip C_ritsel)
 Reuses app/coop (CoopRobot servo limits, gaits.solve IK); touches no platform code. Writes a git-ignored front-knee Try 2 URDF to robot-models/bittle/generated/.
