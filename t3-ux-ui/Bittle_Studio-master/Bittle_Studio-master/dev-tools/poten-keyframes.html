@@ -63,9 +63,21 @@ details summary{cursor:pointer;color:var(--mu)}
     <label><input type="checkbox" id="lower"> lichaam op de grond laten zakken</label>
     <label><input type="checkbox" id="onion" checked> ui-schil (vorige keyframe)</label>
   </div>
+  <div class="note">Stel hier de echte servogrenzen (min/max) in: de standaard -160..160 is bewust ruim. Basishouding en voorbeelden passen de grenzen nooit aan.</div>
   <details><summary>Maten (mm)</summary><div class="dims" id="dims"></div></details>
 </div>
 
+<div class="panel">
+  <div class="row">
+    <button id="base" class="p">Basishouding</button>
+    <span style="width:14px"></span>
+    <label>Voorbeeld: <select id="exsel"></select></label><button id="exload">Laad voorbeeld</button>
+  </div>
+  <div class="note" id="exinfo"></div>
+  <div class="note">Basishouding: bovenpoten schuin naar buiten (voor naar voren, achter naar achteren), knie&euml;n naar buiten, onderbeen verticaal, lichaam laag. Voorbeelden vervangen de keyframelijst (na bevestiging) en spelen meteen af. "Voeten moeten kunnen passeren" = in de zwaaifase komt de voet duidelijk los van de grond (10-14 mm omhoog, geen sleep); steunvoeten blijven op de grond en schuiven ~2,6 cm naar achteren.</div>
+  <div class="note" id="exmsg"></div>
+  <div class="warn" id="exwarn"></div>
+</div>
 <div class="panel">
   <div class="row">
     <button id="add" class="p">Voeg toe</button><button id="over">Overschrijf geselecteerde</button><button id="del">Verwijder</button>
@@ -96,7 +108,7 @@ var DIMDEF=[['upper','Bovenpoot schouder-knie',95],['lower','Onderbeen knie-voet
  ['bodyLen','Lichaamslengte',129.3],['bodyH','Lichaamshoogte',27.5],['shAbove','Schouder boven buik',9.8],['lift','Weergave: lichaam boven grond',90]];
 var KEY='bittle-keyframes-v1';
 function fresh(){var d={},lim={},inv={},cur={};DIMDEF.forEach(function(x){d[x[0]]=x[2]});
- IDS.forEach(function(i){lim[i]=[-120,120];inv[i]=false;cur[i]=0});
+ IDS.forEach(function(i){lim[i]=[-160,160];inv[i]=false;cur[i]=0});
  return {dims:d,limits:lim,inverted:inv,cur:cur,frames:[],sel:-1,lowerBody:false,onion:true};}
 var S=fresh();
 function load(){try{var j=localStorage.getItem(KEY);if(j){var o=JSON.parse(j);var f=fresh();for(var k in f)if(o[k]!==undefined)S[k]=o[k];}}catch(e){}}
@@ -264,7 +276,70 @@ function imp(s){try{var o=JSON.parse(s);if(!o||o.type!=='bittle-keyframes'||!Arr
 $('imp').onclick=function(){imp($('txt').value)};
 $('file').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$('txt').value=r.result;imp(r.result)};r.readAsText(f)};
 
-buildCtl();buildDims();syncCtl();cards();render();
+/* basishouding + voorbeeldlussen (kleine in-page inverse kinematica, zwaaivlak per poot) */
+var BASE_SH=35, EXMETA=null;
+var EXLIST=[
+ {id:'trot',naam:'A. Diagonale draf',n:4,dur:0.2,w:0.5,off:{LV:0,RA:0,RV:0.5,LA:0.5},
+  uitleg:'2-takt: LV + RA samen in de lucht en naar voren, daarna RV + LA; de andere twee steunen en schuiven naar achteren.'},
+ {id:'crawl',naam:'B. Kruip / golf',n:8,dur:0.3,w:0.25,off:{LA:0,LV:0.25,RA:0.5,RV:0.75},
+  uitleg:'4-takt: steeds één poot in de lucht, volgorde LA, LV, RA, RV; de drie andere steunen.'},
+ {id:'bound',naam:'C. Sprong-paar (bound)',n:4,dur:0.2,w:0.5,off:{LV:0,RV:0,RA:0.5,LA:0.5},
+  uitleg:'2-takt: eerst beide voorpoten (LV + RV) samen in de lucht en naar voren, daarna beide achterpoten (RA + LA) samen.'}];
+function inLim(i,v){var L=S.limits[i];return v>L[0]+1&&v<L[1]-1}
+/* basisvoet t.o.v. de eigen schouder: bovenpoot schuin naar buiten, onderbeen verticaal */
+function baseFoot(l){var sa=(l.front?1:-1)*BASE_SH*R;return [S.dims.upper*Math.sin(sa),-(S.dims.upper*Math.cos(sa)+S.dims.lower)]}
+/* effectieve hoeken (graden, zonder teken-omkeren) voor voetdoel (fx vooruit, fy omhoog) t.o.v. schouder; knie naar buiten */
+function ik(l,fx,fy){
+ var L1=S.dims.upper,L2=S.dims.lower,d=Math.sqrt(fx*fx+fy*fy);
+ if(d>L1+L2-1||d<Math.abs(L1-L2)+1)return null;
+ var phi=Math.atan2(fx,-fy),al=Math.acos((L1*L1+d*d-L2*L2)/(2*L1*d)),best=null;
+ [phi+al,phi-al].forEach(function(sa){var kx=L1*Math.sin(sa);
+  if(best===null||(l.front?kx>best.kx:kx<best.kx))best={sa:sa,kx:kx}});
+ var sa=best.sa,kx=L1*Math.sin(sa),ky=-L1*Math.cos(sa),t=Math.atan2(fx-kx,-(fy-ky));
+ var ka=t-sa-Math.PI/2;while(ka>Math.PI)ka-=2*Math.PI;while(ka<=-Math.PI)ka+=2*Math.PI;
+ return [sa/R,ka/R];
+}
+function toStored(l,q,o){o[l.s]=Math.round((S.inverted[l.s]?-1:1)*q[0]*100)/100;o[l.k]=Math.round((S.inverted[l.k]?-1:1)*q[1]*100)/100}
+function baseAngles(){var o={};LEGS.forEach(function(l){var sa=(l.front?1:-1)*BASE_SH;toStored(l,[sa,-90-sa],o)});return o}
+/* klem op de grenzen en onthoud per gewricht de ergste gevraagde hoek; de grenzen van de gebruiker worden nooit aangepast */
+function clampOver(a,over){IDS.forEach(function(i){var L=S.limits[i],v=a[i];
+ if(v<L[0]||v>L[1]){var o=over[i];if(!o||Math.abs(v-(v<L[0]?L[0]:L[1]))>Math.abs(o.need-o.lim))over[i]={need:v,lim:v<L[0]?L[0]:L[1]};a[i]=v<L[0]?L[0]:L[1]}})}
+function overText(over){var p=[];IDS.forEach(function(i){var o=over[i];if(o)p.push((i<12?'schouder ':'knie ')+NAME[i].split(' ')[0]+' ('+i+') heeft '+Math.round(o.need)+'\u00b0 nodig, grens is '+o.lim+'\u00b0')});return p.join(' | ')}
+function exmsg(t,bad){$('exmsg').textContent=t;$('exwarn').textContent=bad||''}
+$('base').onclick=function(){var a=baseAngles(),over={};clampOver(a,over);
+ IDS.forEach(function(i){S.cur[i]=a[i]});S.lowerBody=true;changed();
+ exmsg('Basishouding: schouder voor +'+BASE_SH+'\u00b0, achter -'+BASE_SH+'\u00b0, onderbeen verticaal (knie voor '+Math.round(baseAngles()[12]*10)/10+'\u00b0, achter '+Math.round(baseAngles()[14]*10)/10+'\u00b0).',
+  Object.keys(over).length?'\u26a0 Basishouding geklemd op de grens: '+overText(over):'')};
+function legState(ex,name,tau,s,lift){
+ var u=(((tau-ex.off[name])%1)+1)%1,w=ex.w;if(u>1-1e-9)u=0;
+ if(u<w-1e-9){var v=u/w;return {x:-s/2+s*v,h:lift*Math.sin(Math.PI*v),sw:u>1e-9}}
+ return {x:s/2-s*(u-w)/(1-w),h:0,sw:false};
+}
+function buildEx(ex,s,lift,noLim){
+ var frames=[],meta=[],ok=true;
+ for(var j=0;j<ex.n;j++){var tau=(j+1)/ex.n,a={},m={};
+  LEGS.forEach(function(l){var st=legState(ex,l.n,tau,s,lift),b=baseFoot(l),q=ik(l,b[0]+st.x,b[1]+st.h);
+   if(!q){ok=false;return}toStored(l,q,a);m[l.n]=st.sw;
+   if(!noLim&&(!inLim(l.s,a[l.s])||!inLim(l.k,a[l.k])))ok=false});
+  if(!ok)return {ok:false};frames.push({duration:ex.dur,angles:a});meta.push(m)}
+ return {ok:true,frames:frames,meta:meta};
+}
+function genEx(ex){var s=26,lift=14,r;
+ for(var t=0;t<8;t++){r=buildEx(ex,s,lift,false);if(r.ok){r.s=Math.round(s*10)/10;r.lift=lift;r.shrunk=t>0;r.over={};return r}s*=0.8;lift=Math.max(10,lift-1)}
+ r=buildEx(ex,s,lift,true);if(!r.ok)return null;
+ r.s=Math.round(s*10)/10;r.lift=lift;r.shrunk=true;r.over={};r.frames.forEach(function(f){clampOver(f.angles,r.over)});return r}
+function loadEx(id){
+ var ex=EXLIST.filter(function(e){return e.id===id})[0];if(!ex)return;
+ if(S.frames.length&&!confirm('De huidige keyframelijst (' +S.frames.length+ ') vervangen door "'+ex.naam+'"?'))return;
+ var r=genEx(ex);if(!r){exmsg('Dit voorbeeld is met deze maten niet bereikbaar.');return}
+ playing=false;trail=null;S.frames=r.frames;EXMETA=r.meta;S.lowerBody=true;S.sel=0;cards();selF(0);
+ exmsg(ex.naam+': '+r.frames.length+' keyframes, pas '+r.s+' mm, zwaaivoet '+r.lift+' mm omhoog'+(r.shrunk?' (verkleind om binnen min/max te blijven)':'')+'.',
+  Object.keys(r.over).length?'\u26a0 Hoeken geklemd op de grens, beweging wijkt af: '+overText(r.over):'');
+ $('play').onclick();
+}
+function buildEx2(){var h='';EXLIST.forEach(function(e){h+='<option value="'+e.id+'">'+e.naam+'</option>'});$('exsel').innerHTML=h;
+ function show(){var e=EXLIST.filter(function(x){return x.id===$('exsel').value})[0];$('exinfo').textContent=e?e.uitleg:''}
+ $('exsel').onchange=show;show();$('exload').onclick=function(){loadEx($('exsel').value)}}buildCtl();buildDims();syncCtl();cards();render();buildEx2();
 </script>
 </body>
 </html>
