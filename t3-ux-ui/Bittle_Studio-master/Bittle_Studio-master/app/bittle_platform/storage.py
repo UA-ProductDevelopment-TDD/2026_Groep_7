@@ -12,7 +12,7 @@ from engine import PROJECT
 
 DATA = PROJECT / 'platform-data'
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _-]{0,59}')
-MODELS = ('stock', 'crab')
+MODELS = ('stock', 'crab', 'try2', 'try3')
 JOINTS = ('neck-joint', 'left-front-shoulder-joint', 'left-front-knee-joint', 'right-front-shoulder-joint',
           'right-front-knee-joint', 'left-back-shoulder-joint', 'left-back-knee-joint', 'right-back-shoulder-joint',
           'right-back-knee-joint')
