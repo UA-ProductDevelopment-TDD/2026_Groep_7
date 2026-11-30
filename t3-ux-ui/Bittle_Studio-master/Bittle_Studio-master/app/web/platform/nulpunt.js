@@ -52,7 +52,9 @@ export function flatPose(joint) {
 }
 /** Voorgestelde offset voor een gekozen nul: robothoek 0 moet samenvallen met die stand: 0 = teken x pose + offset. */
 export const suggestOffset = (def, joint, sign) => {
-  if (def === 'team') return joint.includes('knee') ? TEAM_KNEE_OFFSET : 0;   // team-knie = -html - 90 (bij html 0 = onderbeen haaks naar voren staat de robot op -90, ongeacht het teken)
+  // team-knie: html 0 (onderbeen haaks naar voren) ligt 90 graden van team-0 (gestrekt), aan de kant waar html positief is → offset = 90 x teken.
+  // Op de robot gemeten (2026-11-30): knie + = naar voor, dus teken +1 en offset +90 (team = html + 90).
+  if (def === 'team') return joint.includes('knee') ? Math.abs(TEAM_KNEE_OFFSET) * Math.sign(sign || -1) : 0;
   return def === 'plat' ? Math.round(-sign * flatPose(joint)) : 0;
 };
 /** Team-nul: schouders 8-11 teken -1 offset 0; knieen 12-15 teken -1 offset -90 (robot = teken x html + offset). */
@@ -202,12 +204,14 @@ export function initNulpunt(root, { robot, selectTab }) {
   ui.zeroBox.addEventListener('change', () => { state.zeroOk = ui.zeroBox.checked; persist(); });
 
   // ---- stap 6: vertaling invullen en per gewricht testen
+  // Gemeten op de robot (2026-11-30): schouder + = naar achter (teken -1), knie + = naar voor (teken +1).
+  const teamSign = joint => (joint.includes('knee') ? 1 : TEAM_SIGN);
   const fillLabel = () => `Vul vertaling voor '${state.def === 'team' ? 'team-nul' : state.def === 'plat' ? 'plat gestrekt' : 'Petoi-standaard'}'`;
   ui.fillButton = button('', () => {
-    const team = state.def === 'team', signOf = joint => (team ? TEAM_SIGN : vertaling.get(joint).sign);
-    const lines = TRANSLATION_JOINTS.map(joint => `${SERVO_OF[joint]} ${LEG_NAME[SERVO_OF[joint]]}: ${team ? `teken ${TEAM_SIGN < 0 ? '−1' : '+1'}, ` : ''}offset ${suggestOffset(state.def, joint, signOf(joint))}°`);
+    const team = state.def === 'team', signOf = joint => (team ? teamSign(joint) : vertaling.get(joint).sign);
+    const lines = TRANSLATION_JOINTS.map(joint => `${SERVO_OF[joint]} ${LEG_NAME[SERVO_OF[joint]]}: ${team ? `teken ${teamSign(joint) < 0 ? '−1' : '+1'}, ` : ''}offset ${suggestOffset(state.def, joint, signOf(joint))}°`);
     if (!confirm(`De ${team ? 'tekens en offsets' : 'offsets'} van de vertaaltabel in de Gang-maker invullen? ${team ? 'Ze zijn afgeleid uit de firmwarerichtingen en' : 'De tekens blijven zoals ze zijn en'} zijn NIET bevestigd.\n\n${lines.join('\n')}`)) return;
-    for (const joint of TRANSLATION_JOINTS) vertaling.set(joint, team ? { sign: TEAM_SIGN, offset: suggestOffset(state.def, joint, TEAM_SIGN) } : { offset: suggestOffset(state.def, joint, vertaling.get(joint).sign) });
+    for (const joint of TRANSLATION_JOINTS) vertaling.set(joint, team ? { sign: teamSign(joint), offset: suggestOffset(state.def, joint, teamSign(joint)) } : { offset: suggestOffset(state.def, joint, vertaling.get(joint).sign) });
     toast('Offsets ingevuld in de vertaaltabel van de Gang-maker (⚠️ nog niet bevestigd). Test nu elk gewricht.');
     renderTrans();
   }, { class: 'primary' });
@@ -281,7 +285,11 @@ export function initNulpunt(root, { robot, selectTab }) {
     ui.logText,
     h('section', { class: 'rt-card', 'aria-label': 'Stap 0: voorwaarden' }, h('div', { class: 'rt-head' }, h('h3', { text: '0. Voorwaarden' })),
       h('p', { class: 'note', text: 'Zonder alle vinkjes blijven de volgende stappen uit.' }), ...checks, ui.lockNote,
-      h('div', { class: 'row' }, off),
+      h('div', { class: 'row' }, off, button('Willekeurig gedrag uit (z)', async () => {
+        if (!robot.connected) return toast('Verbind eerst de robot.', true);
+        try { await robot.command('#random-off'); toast('Willekeurig gedrag uit gestuurd (z, gecontroleerd met het antwoord van de robot). Zie het logboek.'); } catch (error) { toast(error.message, true); }
+      })),
+      h('p', { class: 'note', text: 'De robot speelt uit zichzelf korte skills (hi, dg ...) als willekeurig gedrag aan staat. Zet dat eerst uit.' }),
       h('p', { class: 'warn-text', text: 'Let op: de gewone Stop (kbalance) en Motoren uit (kale d) bewegen eerst naar een firmwarehouding (rest/balance). Bij een gewijzigde nulstand kan dat ongewenst bewegen [ONBEKEND tot bevestigd].' }),
       ui.platWarn),
     card(1, 'Kies de nul-definitie', 'Wat is "0" voor de poten? Dit bepaalt wat je in stap 2 mechanisch doet. Standaard: team-nul voor de nieuwe Try 2-poten.', ...defRadios, ui.sketch,
