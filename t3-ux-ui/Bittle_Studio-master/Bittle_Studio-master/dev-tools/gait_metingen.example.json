@@ -1,0 +1,114 @@
+{
+ "_uitleg": [
+  "Meetformulier voor gait_sysid.py. Alles staat op null/leeg: vul alleen in wat je echt gemeten hebt, verzin niets ([ONBEKEND] mag blijven).",
+  "Opstelling: vlakke harde vloer, meetlat of 1 m tape-lijn, start- en eindstreep, telefoon met video van boven of van achter (tijd zichtbaar). Noteer de vloer (glad laminaat, tegel, hout ...).",
+  "Per gang 3 proeven van 1 m, elke keer vanaf dezelfde startstand; start de klok als de eerste voet beweegt en stop als de neus de eindstreep passeert (uit de video, bv. beeld voor beeld).",
+  "Een mens stuurt de robot (CLAUDE.md regel 11, _config/veiligheid-robot.md): een AI stuurt niets naar de robot. Zelfde batterijniveau voor alle gangen (laad vol, noteer de spanning als je die kunt zien).",
+  "tijd_s = seconden voor afstand_m (standaard 1,0 m); snelheid wordt dan 100 * afstand / tijd cm/s. Of vul direct snelheid_cm_s in.",
+  "drift_cm_per_m = zijwaartse afwijking op de eindstreep in cm, + = naar links (zoals de robot kijkt); alleen de grootte telt in de fit.",
+  "viel = true als de robot omviel of omrolde tijdens de proef (ook half), anders false. Een val telt niet mee voor de snelheid.",
+  "imu_log (optioneel) = lijst van [t_s, roll_deg, pitch_deg] uit de gp-uitvoer (~5 Hz) tijdens de proef; minstens 5 punten.",
+  "Gang 3, 7 en 7b zijn voldoende. Meer gangen mag: sleutels moeten in gait_lab.SPECS staan (gang3, gang4, gang5, gang6, gang7, gang7b)."
+ ],
+ "meta": {
+  "datum": null,
+  "vloer": null,
+  "batterij_V": null,
+  "opmerking": "batterij_V mag leeg blijven (dan nominaal, een schatting)"
+ },
+ "gangen": {
+  "gang3": {
+   "proeven": [
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    },
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    },
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    }
+   ]
+  },
+  "gang7": {
+   "proeven": [
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    },
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    },
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    }
+   ]
+  },
+  "gang7b": {
+   "proeven": [
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    },
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    },
+    {
+     "tijd_s": null,
+     "afstand_m": 1.0,
+     "snelheid_cm_s": null,
+     "drift_cm_per_m": null,
+     "viel": null,
+     "imu_log": null,
+     "opmerking": ""
+    }
+   ]
+  }
+ }
+}

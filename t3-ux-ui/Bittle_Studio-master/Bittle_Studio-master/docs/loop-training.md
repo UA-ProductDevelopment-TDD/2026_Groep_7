@@ -10,6 +10,20 @@ Script: `dev-tools/gait_lab.py` (PyBullet, venv `.venv`). Vervangt `dev-tools/cr
 - **Schattingen** (geen bron): zijdelingse afstand bovenpoot/onderbeen (8 / 21 mm buiten het schoudergewricht), voetbol 5 mm, de wrijvingswaarden.
 - Servo: 0,29 Nm en 350 °/s uit `app/coop/config.py`. Dat is een **onbevestigd** winkelcijfer. De P2S-specs zijn [ONBEKEND].
 - Afspelen zoals een skill: elk frame is een servodoel dat vastgehouden wordt tot het volgende frame (geen interpolatie), met een instelbare vertraging.
+- **Realisme-opties (2026-12-02)**, standaard aan in `random_dr` (uit met `--legacy`; dan zijn de oude resultaten van Gang 7/7b exact te herhalen). Elke bereik is een **schatting** ([ONBEKEND] tot `gait_sysid.py` ze aan metingen heeft vastgemaakt):
+
+  | Parameter | Wat | Bereik (schatting) |
+  |---|---|---|
+  | `deadband_deg` | servo-dode zone: een nieuw doel dichter dan dit bij het vastgehouden doel wordt genegeerd | 0 – 1,0° |
+  | `backlash_deg` | speling in de tandwielen (speloperator op het doel) | 0 – 2,5° |
+  | `servo_bw_hz` | servo als P-regelaar met beperkte bandbreedte (doel loopt via een eerste-orde-vertraging; 0 = oud, bijna ideaal) | 3 – 10 Hz |
+  | `foot_roll`, `foot_spin` | rol- en draaiwrijving van de ronde voet | 0,0002 – 0,003 |
+  | `foot_r` | voetstraal | 4 – 8 mm |
+  | `vbat` | batterijspanning; koppel en snelheid schalen met `vbat / 7,4` (7,4 V nominaal is zelf een schatting) | 6,4 – 8,2 V |
+  | `imu_noise_deg` | ruis van de IMU zoals de reflex die ziet | 0,3 – 1,5° |
+
+  Optioneel (`--reflex`): de gyro-balans van de firmware als eenvoudige reflex: schouders draaien met een versterking × gemeten stamp (alle voeten naar voor bij neus-omlaag) en rol (links +, rechts −), bemonsterd op 50 Hz. Dit is een **aanname**: de echte regelwet en de echte frequentie zijn [ONBEKEND].
+- **Eerlijk resultaat van deze eerste versie:** met deze geschatte bereiken valt Gang 3 nog steeds nergens (0 van 10 per testset), en de gangen worden gemiddeld *sneller*, niet trager: de servovertraging maakt de stapsprongen zachter, zodat er minder slip is (Gang 3 bij μ 0,3: 2,0 → 4,2 cm/s; Gang 7: 6,7; Gang 7b: 8,7). Een enkele parameter geeft geen val: alleen een veel te laag koppel (factor 0,1 op 0,29 Nm, ver onder het bereik 0,7–1,1 in `random_dr`) laat de sim omvallen. De sim is dus nog niet "gekalibreerd": de snelheden hierboven zijn **niet** vergelijkbaar met de robot. Zonder metingen is dit het einde van wat de sim zelf kan zeggen; `gait_sysid.py` is de volgende stap.
 
 ## 2. Trainingsaanpak
 
@@ -93,3 +107,28 @@ Gevolg: de gang moet **open-loop** stabiel zijn. Daarom straft de training kante
 2. **Sneller**: optimaliseer opnieuw met een hogere doelsnelheid (beloning boven een drempel), kortere cyclus. Grens: servosnelheid en grip; de sim laat zien waar slip begint.
 3. **Ruwe vloer / steentje**: zwaaihoogte omhoog en trainen op de ruwe testwereld (zit al in `gait_lab.py`: `random_dr(..., rough=True)`).
 4. **Terug rechtkomen na omvallen**: aparte skill (vaste reeks standen: op de rug → poten zijwaarts → omrollen), te zoeken met dezelfde optimalisatie op "eindigt rechtop". Het omvallen herkennen kan met de IMU (5 Hz is daarvoor genoeg). Pas hiervoor is RL eventueel zinvol, en dan op een netwerk dat op een pc draait en via I-pakketten stuurt.
+
+## 6. De sim aan de robot vastmaken (systeemidentificatie)
+
+Doel: de sim-parameters (μ, servokoppel, servosnelheid, vertraging, speling, dode zone, bandbreedte) zo kiezen dat de sim de echte robot nabootst, vooral voor Gang 3 (die in de sim niet valt, op de robot wel). Daarna pas heeft opnieuw optimaliseren zin.
+
+**Meten (door een mens; een AI stuurt nooit zelf naar de robot, `_config/veiligheid-robot.md`):**
+
+1. Kopieer `dev-tools/gait_metingen.example.json` naar bv. `t3-ux-ui/lokaal/metingen-<datum>.json` (niet de voorbeeldkopie zelf invullen). Alle velden staan op `null`.
+2. Vlakke, harde vloer; leg een meetlat of een tape-lijn van 1,00 m met een start- en eindstreep. Noteer de vloer. Zet een telefoon voor video op een statief (van boven of van achter, met een klok of beeldteller zichtbaar).
+3. Per gang **3 proeven van 1 m**: Gang 3, Gang 7 en Gang 7b. Zelfde batterijniveau (volle batterij), zelfde startstand.
+4. Per proef noteren (uit de video): `tijd_s` (eerste voetbeweging → neus over de eindstreep; snelheid = 100 / tijd cm/s), `drift_cm_per_m` (zijwaartse afwijking op de eindstreep, + = links), `viel` (true/false, ook halve valpartijen).
+5. Optioneel: laat `gp` meelopen (~5 Hz) en plak de regels als `[t_s, roll_deg, pitch_deg]` in `imu_log`. Het script gebruikt alleen de RMS-kanteling.
+
+**Fitten (pc):**
+
+```
+.venv\Scripts\python.exe dev-tools\gait_sysid.py check ..\..\lokaal\metingen-<datum>.json
+.venv\Scripts\python.exe dev-tools\gait_sysid.py fit   ..\..\lokaal\metingen-<datum>.json 20 sysid_uit.json
+```
+
+`fit` weigert als er niets is ingevuld. De uitkomst (`sysid_uit.json`) bevat de beste parameters, per gang gemeten tegenover sim, en `spread_elite`: een grote spreiding betekent dat die parameter uit deze metingen niet te bepalen is (meet dan meer gangen of een andere vloer). Met `selftest` kan het team de pijplijn proberen op **synthetische** data (uit bekende parameters gemaakt; dat is geen robotdata). Een run kost enkele minuten tot een half uur; 4 werelden per kandidaat.
+
+**Daarna:** zet de gevonden waarden als vaste instellingen in `gait_lab.py`, draai `optimise` met de bestaande beloning (voethoogte en drempel) en voeg het resultaat als Gang 8 toe in `app/web/platform/gait.js` (`GANG_SPECS`, zoals Gang 7). Dat gebeurt pas na echte metingen.
+
+**Zelftest (synthetisch, 5 generaties):** de pijplijn draait en de fit komt dicht bij de (synthetische) snelheden, drift en vallen (verlies 0,10), maar de bekende parameters komen er niet uit terug (bv. μ 0,35 -> 0,46, speling 1,5 -> 2,6°, vertraging 40 -> 8 ms). Snelheid, drift en vallen alleen leggen deze parameters dus niet eenduidig vast: meet daarom ook de IMU-log en meer gangen, en lees spread_elite.

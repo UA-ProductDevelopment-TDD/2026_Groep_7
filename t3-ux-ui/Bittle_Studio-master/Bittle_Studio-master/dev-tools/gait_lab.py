@@ -10,6 +10,9 @@ Usage (from the Bittle Studio root):
   .venv\\Scripts\\python.exe dev-tools\\gait_lab.py eval gang3        # robust evaluation on the fixed test set
   .venv\\Scripts\\python.exe dev-tools\\gait_lab.py optimise [gens] [out.json]   # separable CMA-ES-like search from Gang 3
   .venv\\Scripts\\python.exe dev-tools\\gait_lab.py eval-json out.json
+  Flags (anywhere): --legacy = old almost-ideal servo model; --reflex = random assumed gyro reflex. Realism is ON by default
+  (dead zone, backlash, servo bandwidth, foot rolling/spinning friction, battery voltage, IMU noise: all estimates, see REALISM).
+  Parameter fitting to robot measurements: dev-tools/gait_sysid.py
 
 Sources of the numbers (everything else is a named estimate, see EST below):
   masses + shoulder positions + body box: robot-models/bittle/legs/bittle-try2.urdf and its obj meshes;
@@ -33,6 +36,22 @@ EST = {'upper_leg_lateral_m': .008, 'lower_leg_lateral_m': .021, 'foot_radius_m'
        'note': 'lateral leg offsets and foot radius are estimates; friction values are guesses bracketing "much less grip than sim"'}
 SERVO = {'torque': .29, 'speed': 350.}
 HZ = 240
+VBAT_NOM = 7.4    # V. ESTIMATE (2S Li-ion pack; the repo has no sourced figure -> [ONBEKEND]); torque and speed scale as vbat / VBAT_NOM
+# Realism parameters added 2026-12-02 (Gang 3 never fell in the sim, the real robot waggles and falls). EVERY range below is an
+# ESTIMATE, not a measurement: [ONBEKEND] until gait_sysid.py has fitted them to robot measurements. Name -> (low, high, neutral value).
+REALISM = {
+    'deadband_deg': (0., 1.0, 0.),       # servo dead zone: the servo ignores a new target closer than this to its held target
+    'backlash_deg': (0., 2.5, 0.),       # gear play (output may sit +-half of this off the command; play operator on the target)
+    'servo_bw_hz': (3., 10., 0.),        # servo as P-controller: target follows through a first-order lag, f = bw; 0 = ideal (legacy)
+    'foot_roll': (.0002, .003, 0.),      # rolling friction of the round foot (PyBullet torque coefficient)
+    'foot_spin': (.0002, .003, 0.),      # spinning friction of the foot
+    'foot_r': (.004, .008, .005),        # foot radius (m); legacy value = EST['foot_radius_m']
+    'vbat': (6.4, 8.2, VBAT_NOM),        # battery voltage (V): servo torque and speed scale with vbat / VBAT_NOM
+    'imu_noise_deg': (.3, 1.5, 0.),      # std of the IMU noise seen by the (assumed) reflex
+}
+REFLEX_HZ = 50     # ASSUMPTION: rate of the firmware's internal gyro loop (the `gp` printout is only ~5 Hz); real value [ONBEKEND]
+USE_REFLEX = False  # CLI flag --reflex: worlds get a random assumed gyro reflex (real control law [ONBEKEND])
+USE_REALISM = True  # False (CLI flag --legacy) = the old almost-ideal servo model, reproduces the results of Gang 7/7b
 
 LEGS = {'LV': ('left-front', 1, 1), 'RV': ('right-front', 1, -1), 'RA': ('right-back', -1, -1), 'LA': ('left-back', -1, 1)}  # (name, front?, side)
 JOINTS = ['left-front-shoulder-joint', 'left-front-knee-joint', 'right-front-shoulder-joint', 'right-front-knee-joint',
@@ -152,7 +171,7 @@ class Sim:
             p.changeDynamics(b, -1, lateralFriction=1., physicsClientId=c)
         body = p.createCollisionShape(p.GEOM_BOX, halfExtents=BODY_HALF, physicsClientId=c)
         cap_u = p.createCollisionShape(p.GEOM_CAPSULE, radius=.006, height=UPPER / 1000 - .012, collisionFramePosition=[0, 0, -UPPER / 2000], physicsClientId=c)
-        r = EST['foot_radius_m']
+        r = dr.get('foot_r', EST['foot_radius_m'])
         low = p.createCollisionShape(p.GEOM_CAPSULE, radius=r, height=LOWER / 1000 - 2 * r, collisionFramePosition=[0, 0, -LOWER / 2000], physicsClientId=c)
         m = dr['mass']
         masses, shapes, pos, orn, ipos, iorn, parents, types, axes = [], [], [], [], [], [], [], [], []
@@ -179,9 +198,14 @@ class Sim:
         self.feet = [self.jid[n] for n in self.order if 'knee' in n]
         for i in range(-1, 8):
             p.changeDynamics(self.robot, i, lateralFriction=dr['mu'] if i in self.feet else .5, restitution=0,
-                             jointDamping=.0, physicsClientId=c)
+                             jointDamping=.0, rollingFriction=dr.get('foot_roll', 0.) if i in self.feet else 0.,
+                             spinningFriction=dr.get('foot_spin', 0.) if i in self.feet else 0., physicsClientId=c)
         for i in range(8):
             p.setJointMotorControl2(self.robot, i, p.VELOCITY_CONTROL, force=0, physicsClientId=c)
+        # per-joint servo state (see drive): backlash play position, held target (dead zone), filtered target
+        self.bl, self.held, self.filt = {}, {}, {}
+        self.imu, self.step_i = (0., 0.), 0
+        self.noise = np.random.default_rng(int(dr.get('noise_seed', 0)))
 
     def place(self, angles):
         c = self.c
@@ -191,24 +215,69 @@ class Sim:
         aabb = min(p.getAABB(self.robot, i, physicsClientId=c)[0][2] for i in range(-1, 8))
         p.resetBasePositionAndOrientation(self.robot, [0, 0, .3 - aabb + .002], [0, 0, 0, 1], physicsClientId=c)
 
+    def reflex(self, dr):
+        """ASSUMPTION (the real firmware gyro-balance law is [ONBEKEND]): shoulder offsets (deg) from the sensed pitch/roll.
+        Pitch (nose down = +): all shoulders turn the feet forward (negative) by gain * pitch (foot placed under the falling body).
+        Roll (left side up = +): left shoulders + / right shoulders - by gain * roll. Sensor = base orientation + noise, sampled at REFLEX_HZ."""
+        gp, gr = dr.get('reflex_pitch', 0.), dr.get('reflex_roll', 0.)
+        if not (gp or gr):
+            return {}
+        if self.step_i % max(1, HZ // REFLEX_HZ) == 0:
+            q = p.getBasePositionAndOrientation(self.robot, physicsClientId=self.c)[1]
+            roll, pitch, _ = (math.degrees(v) for v in p.getEulerFromQuaternion(q))
+            nz = dr.get('imu_noise_deg', 0.)
+            self.imu = (roll + self.noise.normal(0, nz), pitch + self.noise.normal(0, nz))
+        roll, pitch = self.imu
+        return {n: -gp * pitch + (gr * roll if n.startswith('left') else -gr * roll)
+                for n in self.order if 'shoulder' in n}
+
     def drive(self, angles, dr):
+        """Servo model. Legacy (all realism params neutral): PyBullet position control, high gain, force/velocity limits.
+        Realistic: command -> backlash (play operator) -> dead zone (held target) -> first-order lag (P-controller bandwidth),
+        torque and speed limits scaled by battery voltage. All parameters are estimates, see REALISM."""
+        self.step_i += 1
+        sc = dr.get('vbat', VBAT_NOM) / VBAT_NOM
+        bl_h, db, bw = dr.get('backlash_deg', 0.) / 2, dr.get('deadband_deg', 0.), dr.get('servo_bw_hz', 0.)
+        alpha = 1 - math.exp(-2 * math.pi * bw / HZ) if bw > 0 else 1.
+        refl = self.reflex(dr)
         for n, a in angles.items():
-            p.setJointMotorControl2(self.robot, self.jid[n], p.POSITION_CONTROL, targetPosition=math.radians(a + dr['offset'][n]),
-                                    force=SERVO['torque'] * dr['torque'], maxVelocity=math.radians(dr['speed']),
+            t = a + dr['offset'][n] + refl.get(n, 0.)
+            if n not in self.bl:
+                self.bl[n] = self.held[n] = self.filt[n] = t
+            if t > self.bl[n] + bl_h:
+                self.bl[n] = t - bl_h
+            elif t < self.bl[n] - bl_h:
+                self.bl[n] = t + bl_h
+            if abs(self.bl[n] - self.held[n]) > db:
+                self.held[n] = self.bl[n]
+            self.filt[n] += alpha * (self.held[n] - self.filt[n])
+            p.setJointMotorControl2(self.robot, self.jid[n], p.POSITION_CONTROL, targetPosition=math.radians(self.filt[n]),
+                                    force=SERVO['torque'] * dr['torque'] * sc, maxVelocity=math.radians(dr['speed'] * sc),
                                     positionGain=.4, velocityGain=1., physicsClientId=self.c)
 
 
 def default_dr():
     return {'mu': .8, 'mass': 1., 'com_x': 0., 'com_y': 0., 'torque': 1., 'speed': SERVO['speed'], 'delay_ms': 0.,
-            'offset': {j: 0. for j in JOINTS}, 'tilt_x': 0., 'tilt_y': 0., 'pebbles': []}
+            'offset': {j: 0. for j in JOINTS}, 'tilt_x': 0., 'tilt_y': 0., 'pebbles': [],
+            **{k: v[2] for k, v in REALISM.items()}, 'reflex_pitch': 0., 'reflex_roll': 0., 'noise_seed': 0}
 
 
-def random_dr(rng, mu=(.25, .6), rough=False, step=None):
+def random_dr(rng, mu=(.25, .6), rough=False, step=None, realism=None, reflex=False):
+    """realism None = module default USE_REALISM. With realism False no extra random numbers are drawn, so the old worlds
+    (and the Gang 7/7b results) are reproduced exactly. reflex True: random gains (ASSUMED reflex, deg shoulder per deg tilt)."""
     d = default_dr()
+    real = USE_REALISM if realism is None else realism
     d.update(mu=float(rng.uniform(*mu)), mass=float(rng.uniform(.9, 1.2)), com_x=float(rng.uniform(-.008, .008)),
              com_y=float(rng.uniform(-.004, .004)), torque=float(rng.uniform(.7, 1.1)), speed=float(rng.uniform(250, 400)),
              delay_ms=float(rng.uniform(0, 60)), offset={j: float(rng.uniform(-3, 3)) for j in JOINTS},
              tilt_x=float(rng.uniform(-1.5, 1.5)), tilt_y=float(rng.uniform(-1.5, 1.5)))
+    reflex = reflex or USE_REFLEX
+    if real:
+        for k, (lo, hi, _) in REALISM.items():
+            d[k] = float(rng.uniform(lo, hi))
+        d['noise_seed'] = int(rng.integers(1 << 30))
+        if reflex:
+            d.update(reflex_pitch=float(rng.uniform(0, .5)), reflex_roll=float(rng.uniform(0, .3)))
     if step:   # (low, high) mm: an obstacle bar across the path
         d['step_mm'] = float(rng.uniform(*step))
     if rough:
@@ -408,7 +477,12 @@ def optimise(sim, gens=30, lam=12, seed=7):
 
 
 def main():
+    global USE_REALISM, USE_REFLEX
     a = sys.argv[1:] or ['check']
+    if '--legacy' in a:     # old almost-ideal servo model (reproduces Gang 7/7b)
+        USE_REALISM = False
+    USE_REFLEX = '--reflex' in a    # random ASSUMED gyro reflex in every world
+    a = [x for x in a if not x.startswith('--')]
     sim = Sim()
     if a[0] == 'check':
         for s, k in ((0, 0), (30, 0), (0, 40), (-20, -60), (25, 70)):    # FK of the physics model vs robotToFoot
