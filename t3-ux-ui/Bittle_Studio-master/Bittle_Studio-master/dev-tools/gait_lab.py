@@ -51,6 +51,10 @@ REALISM = {
 }
 REFLEX_HZ = 50     # ASSUMPTION: rate of the firmware's internal gyro loop (the `gp` printout is only ~5 Hz); real value [ONBEKEND]
 USE_REFLEX = False  # CLI flag --reflex: worlds get a random assumed gyro reflex (real control law [ONBEKEND])
+NECK_DX = 0.        # m. Extended neck (Gang 1e, 2026-12-07): forward shift of the body's centre of mass, added to every random world. 0 = normal robot.
+# ESTIMATE [ONBEKEND]: the user's figure is "total centre of mass 15 % further forward" (taken as 15 % of the shoulder base 2*0.052 m = 15.6 mm).
+# The body carries 0.204 kg of 0.311 kg in total, so the body COM must move 15.6 / (0.204 / 0.311) = 23.8 mm. Real neck mass and length not measured.
+NECK_DX_GANG1E = .15 * 2 * .052 * .311 / .204
 USE_REALISM = True  # False (CLI flag --legacy) = the old almost-ideal servo model, reproduces the results of Gang 7/7b
 
 LEGS = {'LV': ('left-front', 1, 1), 'RV': ('right-front', 1, -1), 'RA': ('right-back', -1, -1), 'LA': ('left-back', -1, 1)}  # (name, front?, side)
@@ -86,18 +90,23 @@ def gait_frames(spec):
     n, half = spec['frames'], spec['stride'] / 2
     smooth = lambda u: (1 - math.cos(math.pi * u)) / 2
 
-    def foot(front, ph):
+    def foot(front, ph, leg=None):
         xc = spec['xcF'] if front else spec['xcR']
+        if leg == 'RV' and spec.get('xcRV') is not None:   # xcRV (optional): own foot-path centre for the right front leg
+            xc = spec['xcRV']
+        hh = spec['HF'] if front and spec.get('HF') is not None else spec['H']   # HF (optional): own shoulder height of the front legs (nose-down tilt if < H)
         if ph < spec['duty']:
-            return xc + half - spec['stride'] * ph / spec['duty'], -spec['H']
+            return xc + half - spec['stride'] * ph / spec['duty'], -hh
         u = (ph - spec['duty']) / (1 - spec['duty'])
-        return xc - half + spec['stride'] * smooth(u), -spec['H'] + spec['lift'] * math.sin(math.pi * u)
+        # liftR (optional): own swing height for the rear legs; liftRV (optional): own swing height for the right front leg only
+        lift = spec['liftRV'] if leg == 'RV' and spec.get('liftRV') is not None else spec['lift'] if front else spec.get('liftR', spec['lift'])
+        return xc - half + spec['stride'] * smooth(u), -hh + lift * math.sin(math.pi * u)
     out = []
     for i in range(n):
         ang = {}
         for leg, (name, front, _) in LEGS.items():
             ph = ((i / n - spec['order'][leg]) % 1 + 1) % 1
-            r = foot_to_robot(*foot(front == 1, ph), spec['kFront'] if front == 1 else spec['kRear'])
+            r = foot_to_robot(*foot(front == 1, ph, leg), spec['kFront'] if front == 1 else spec['kRear'])
             if r is None:
                 raise ValueError(f'out of reach frame {i + 1} {leg}')
             for j, v in ((f'{name}-shoulder-joint', r[0]), (f'{name}-knee-joint', r[1])):
@@ -106,6 +115,8 @@ def gait_frames(spec):
                     raise ValueError(f'{j} {v:.1f} outside {lo}..{hi} frame {i + 1}')
                 ang[j] = jsround(v)
         out.append(ang)
+    if spec.get('reverse'):   # same motion in reversed time (frame 1 stays frame 1), = gait.js 'reverse'
+        out = [out[(n - i) % n] for i in range(n)]
     return out
 
 
@@ -125,10 +136,11 @@ def frame_checks(spec, frames, past_shoulder_mm=30., gap_mm=25.):
                     rep['problems'].append(f'frame {i + 1} {j} {v}')
             x, y, kx, ky = robot_to_foot(s, k)
             ph = ((i / len(frames) - spec['order'][leg]) % 1 + 1) % 1
+            hh = spec['HF'] if front == 1 and spec.get('HF') is not None else spec['H']
             if ph < spec['duty']:
-                rep['ground_err_mm'] = max(rep['ground_err_mm'], abs(y + spec['H']))
-            elif y < -spec['H'] - .5:
-                rep['problems'].append(f'frame {i + 1} {leg} swing foot below ground ({y + spec["H"]:.1f} mm)')
+                rep['ground_err_mm'] = max(rep['ground_err_mm'], abs(y + hh))
+            elif y < -hh - .5:
+                rep['problems'].append(f'frame {i + 1} {leg} swing foot below ground ({y + hh:.1f} mm)')
             past = -x if front == 1 else x      # positive = foot past its own shoulder toward the middle
             rep['past_shoulder_mm'] = max(rep['past_shoulder_mm'], past)
             pts[leg] = (x + (span / 2 if front == 1 else -span / 2), kx + (span / 2 if front == 1 else -span / 2))
@@ -189,7 +201,7 @@ class Sim:
             axes += [[0, 1, 0], [0, -1, 0]]            # shoulder + = foot backward, knee + = lower leg forward (team-nul)
             self.order += [f'{name}-shoulder-joint', f'{name}-knee-joint']
         self.robot = p.createMultiBody(BODY_MASS * m, body, -1, [0, 0, .3], [0, 0, 0, 1],
-                                       baseInertialFramePosition=[BODY_COM_X + dr['com_x'], dr['com_y'], 0],
+                                       baseInertialFramePosition=[BODY_COM_X + dr['com_x'] + dr.get('neck_dx', 0.), dr['com_y'], 0],
                                        linkMasses=masses, linkCollisionShapeIndices=shapes, linkVisualShapeIndices=[-1] * 8,
                                        linkPositions=pos, linkOrientations=orn, linkInertialFramePositions=ipos,
                                        linkInertialFrameOrientations=iorn, linkParentIndices=parents, linkJointTypes=types,
@@ -266,6 +278,7 @@ def random_dr(rng, mu=(.25, .6), rough=False, step=None, realism=None, reflex=Fa
     """realism None = module default USE_REALISM. With realism False no extra random numbers are drawn, so the old worlds
     (and the Gang 7/7b results) are reproduced exactly. reflex True: random gains (ASSUMED reflex, deg shoulder per deg tilt)."""
     d = default_dr()
+    d['neck_dx'] = NECK_DX
     real = USE_REALISM if realism is None else realism
     d.update(mu=float(rng.uniform(*mu)), mass=float(rng.uniform(.9, 1.2)), com_x=float(rng.uniform(-.008, .008)),
              com_y=float(rng.uniform(-.004, .004)), torque=float(rng.uniform(.7, 1.1)), speed=float(rng.uniform(250, 400)),
@@ -365,6 +378,7 @@ GANG3 = {'name': 'Gang 3 (krachtschouder)', 'frames': 16, 'order': {'LV': 0, 'RA
          'xcF': 20, 'xcR': -20, 'stride': 58, 'lift': 17, 'kFront': -1, 'kRear': 1, 'cycleSeconds': 1, 'fps': 16}
 SPECS = {
     'gang3': GANG3,
+    'gang3r': {**GANG3, 'name': 'Gang 3 achterom (krachtschouder omgekeerd)', 'reverse': True},   # = gait.js
     'gang4': {**GANG3, 'name': 'Gang 4', 'kFront': 1},
     'gang5': {**GANG3, 'name': 'Gang 5', 'frames': 12, 'duty': .6, 'H': 139, 'xcF': 25, 'cycleSeconds': .6, 'fps': 20},
     'gang6': {**GANG3, 'name': 'Gang 6', 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .75, 'cycleSeconds': 1.6, 'fps': 10},
@@ -379,12 +393,32 @@ SPECS = {
                'H': 134, 'xcF': 19, 'xcR': -25, 'stride': 82, 'lift': 13, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .525, 'fps': 30.48},
     'gangK2': {**GANG3, 'name': 'Gang K2 (krachtschouder snel)', 'order': {'LV': 0, 'RA': .98, 'RV': .5, 'LA': .48}, 'duty': .64,
                'H': 134, 'xcF': 15, 'xcR': -23, 'stride': 90, 'lift': 11, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .485, 'fps': 32.99},
+    # Gang K2_2 (2026-12-07): K2 met hogere voorzwaai; = gait.js
+    'gangK2_2': {**GANG3, 'name': 'Gang K2_2 (K2, voorvoeten hoger)', 'order': {'LV': 0, 'RA': .98, 'RV': .5, 'LA': .48}, 'duty': .64,
+                 'H': 136, 'xcF': 16, 'xcR': -23, 'stride': 82, 'lift': 14, 'liftR': 11, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .485, 'fps': 32.99},
+    # Gang K2_3 (2026-12-07): K2_2 met extra hoge rechtervoorpoot (liftRV 20); = gait.js
+    'gangK2_3': {**GANG3, 'name': 'Gang K2_3 (K2, rechtervoorpoot extra hoog)', 'order': {'LV': 0, 'RA': .98, 'RV': .5, 'LA': .48}, 'duty': .64,
+                 'H': 140, 'xcF': 24, 'xcR': -23, 'stride': 58, 'lift': 14, 'liftR': 11, 'liftRV': 20, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .485, 'fps': 32.99},
+    # Gang 1e (2026-12-07): verlengde nek; evalueer met NECK_DX = NECK_DX_GANG1E (zie dev-tools/gang1e_train.py); = gait.js
+    'gang1e': {**GANG3, 'name': 'Gang 1e (verlengde nek, kantelgang)', 'order': {'LV': 0, 'RA': .91, 'RV': .5, 'LA': .41}, 'duty': .51,
+               'H': 140, 'HF': 135, 'xcF': 21, 'xcR': -26, 'stride': 51, 'lift': 15, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .625, 'fps': 25.6},
+    # Gang E2 (2026-12-07): 1e met gestrekt landende voorpoten (--e2 in dev-tools/gang1e_train.py); evalueer met NECK_DX = NECK_DX_GANG1E; = gait.js
+    'gangE2': {**GANG3, 'name': 'Gang E2 (verlengde nek, gestrekt landen)', 'order': {'LV': 0, 'RA': .99, 'RV': .5, 'LA': .49}, 'duty': .59,
+               'H': 144, 'HF': 141, 'xcF': 28, 'xcR': -15, 'stride': 40, 'lift': 19, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .625, 'fps': 25.6},
     'gangK3': {**GANG3, 'name': 'Gang K3 (krachtschouder terrein)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .68,
                'H': 140, 'xcF': 14, 'xcR': -13, 'stride': 60, 'lift': 17, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .615, 'fps': 26.02},
     'gangK4': {**GANG3, 'name': 'Gang K4 (krachtschouder lage-slip / rubber)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .7,
                'H': 137, 'xcF': 14, 'xcR': -19, 'stride': 78, 'lift': 14, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .64, 'fps': 25.0},
     'gangK5': {**GANG3, 'name': 'Gang K5 (krachtschouder golf, 3+ voeten)', 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .75,
                'H': 135, 'xcF': 12, 'xcR': -12, 'stride': 84, 'lift': 12, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .78, 'fps': 20.51},
+    # Gang X1 (extreem, 2026-12-07): laag, grote pas, hoge zwaai, voorknieen naar voor; = gait.js
+    'gangX1': {**GANG3, 'name': 'Gang X1 (extreem laag, hoog tillen)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .65,
+               'H': 116, 'xcF': 32, 'xcR': -40, 'stride': 108, 'lift': 34, 'kFront': 1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
+    # Gang X2a/X2b (2026-12-07): krabhouding (kFront -1) op het tempo van X1; = gait.js
+    'gangX2a': {**GANG3, 'name': 'Gang X2a (krab extreem laag, voeten vooruit)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .65,
+                'H': 126, 'xcF': 60, 'xcR': -45, 'stride': 40, 'lift': 16, 'liftR': 32, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
+    'gangX2b': {**GANG3, 'name': 'Gang X2b (krab grote pas)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .65,
+                'H': 132, 'xcF': 35, 'xcR': -40, 'stride': 68, 'lift': 14, 'liftR': 32, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
 }
 # search space: name -> (low, high); fps follows from frames / cycle
 KFRONT = -1   # knee bend of the front legs: -1 = lower leg inward (Gang 3 'krab'), +1 = forward (Gang 4); 'optimise ... +1' switches

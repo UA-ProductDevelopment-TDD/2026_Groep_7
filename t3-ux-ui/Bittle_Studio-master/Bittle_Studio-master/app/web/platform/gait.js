@@ -326,22 +326,54 @@ export const GANG_SPECS = [
     summary: 'krabhouding met grote schouderzwaai (~31°), realistische 25 fps, lage slip op rubber (μ 1,0) en koersvast bij 1 gladde poot (yaw 7,4°)' },
   { key: 'gangK5', name: 'Gang K5 (krachtschouder golf, 3+ voeten)', frames: 16, order: GANG_GOLF, duty: .75, H: 135, xcF: 12, xcR: -12, stride: 84, lift: 12, kFront: -1, kRear: 1, cycleSeconds: .78, fps: 20.51,
     summary: 'krabhouding in golfvolgorde (altijd ≥3 voeten aan de grond), grootste schouderzwaai (34°), laagste kanteling (1,3°), rustige 20,5 fps' },
+  // Gang K2_2 (2026-12-07): K2 met hogere zwaai van de voorpoten (14 i.p.v. 11 mm; op de robot haalt vooral rechtsvoor de grond nauwelijks los). Lichaam 134 -> 136 mm,
+  // voetbaan voor 15 -> 16, pas 90 -> 82 mm om de voorknie binnen -75 te houden (min -73,2). Achterpoten en tempo (0,485 s, 33 fps) zoals K2. Nog niet op de robot getest.
+  { key: 'gangK2_2', name: 'Gang K2_2 (K2, voorvoeten hoger)', frames: 16, order: { LV: 0, RA: .98, RV: .5, LA: .48 }, duty: .64, H: 136, xcF: 16, xcR: -23, stride: 82, lift: 14, liftR: 11, kFront: -1, kRear: 1, cycleSeconds: .485, fps: 32.99,
+    summary: 'K2 met voorvoeten 14 mm omhoog (K2: 11 mm), pas 82 mm (K2: 90 mm), lichaam 136 mm; sim ca. 22 cm/s bij μ 0,30 (K2: 24), zelfde kanteling' },
+  // Gang K2_3 (2026-12-07): K2_2 waarbij alleen de rechtervoorpoot nog hoger zwaait (liftRV 20 mm; linksvoor 14, achter 11). Dat past alleen met een kortere pas (58 mm) en
+  // lichaam 140 mm (voorknie min -74,2 van -75). Gevolg: trager (sim ca. 14 cm/s) en de sim wijkt meer af (yaw 9°) door de scheve lift. Nog niet op de robot getest.
+  { key: 'gangK2_3', name: 'Gang K2_3 (K2, rechtervoorpoot extra hoog)', frames: 16, order: { LV: 0, RA: .98, RV: .5, LA: .48 }, duty: .64, H: 140, xcF: 24, xcR: -23, stride: 58, lift: 14, liftR: 11, liftRV: 20, kFront: -1, kRear: 1, cycleSeconds: .485, fps: 32.99,
+    summary: 'K2_2 met rechtervoorpoot 20 mm omhoog (linksvoor 14, achter 11), pas 58 mm, lichaam 140 mm; sim ca. 14 cm/s, trekt naar een kant (yaw ca. 9°)' },
+  // Gang 1e (Jolan, 2026-12-07): diagonale paren (RV+LA, dan LV+RA) voor een robot met VERLENGDE NEK (zwaartepunt ca. 15 % voor; schatting [ONBEKEND]), neus 5 mm omlaag (HF 135 < H 140),
+  // altijd minstens een voet aan de grond (steun 51 %). Getraind met dev-tools/gang1e_train.py --strikt (30 gen). Zonder verlengde nek is de balans anders: niet geschikt voor de normale robot.
+  { key: 'gang1e', name: 'Gang 1e (verlengde nek, kantelgang)', frames: 16, order: { LV: 0, RA: .91, RV: .5, LA: .41 }, duty: .51, H: 140, HF: 135, xcF: 21, xcR: -26, stride: 51, lift: 15, kFront: -1, kRear: 1, cycleSeconds: .625, fps: 25.6,
+    summary: 'diagonale paren met zwaartepunt naar voren (verlengde nek): voorschouders 5 mm lager, 51 % steun, 25,6 fps; sim met verschoven zwaartepunt ca. 13 cm/s (Gang 3 in dezelfde sim 7,6, K1 20); alleen voor de robot met verlengde nek' },
+  // Gang E2 (Jolan, 2026-12-07): Gang 1e waarbij de voorpoten bijna gestrekt landen (voorknie bij neerzetten -14 deg i.p.v. -37 deg) en tijdens de steun voor de schouder blijven
+  // (de knie buigt dan geleidelijk, de robot rolt over de voet). Getraind met dev-tools/gang1e_train.py --strikt --e2. Alleen voor de robot met verlengde nek.
+  { key: 'gangE2', name: 'Gang E2 (verlengde nek, gestrekt landen)', frames: 16, order: { LV: 0, RA: .99, RV: .5, LA: .49 }, duty: .59, H: 144, HF: 141, xcF: 28, xcR: -15, stride: 40, lift: 19, kFront: -1, kRear: 1, cycleSeconds: .625, fps: 25.6,
+    summary: 'Gang 1e met gestrekt landende voorpoten (voorknie -14° bij neerzetten, bij 1e -37°), voet blijft voor de schouder; sim met verschoven zwaartepunt ca. 11,6 cm/s (1e: 13,0); alleen voor de robot met verlengde nek' },
+  // Gang 3 achterom (Joren, 2026-12-07): exact Gang 3, maar in omgekeerde tijdsrichting (reverse), omdat Gang 3 op de echte robot achteruit loopt. Nog niet getest op de robot.
+  { key: 'gang3r', name: 'Gang 3 achterom (krachtschouder omgekeerd)', frames: 16, order: GANG_DIAGONAAL, duty: .55, H: 140, xcF: 20, xcR: -20, stride: 58, lift: 17, kFront: -1, kRear: 1, cycleSeconds: 1, fps: 16, reverse: true,
+    summary: 'Gang 3 met omgekeerde tijdsrichting: zelfde houding, hoeken en tempo, maar de voeten bewegen de andere kant op (vooruit als Gang 3 achteruit loopt)' },
+  // Gang X1 (extreem, 2026-12-07, op verzoek van het team): lager lichaam (116 mm), pas 108 mm, voeten 34 mm omhoog met actieve knie (voor-onderbenen naar voor,
+  // kFront +1, zoals Gang 7b; knie tot ~116° van de 120° grens). Alleen numeriek gecontroleerd (frame_checks), NIET in de sim op balans getest. Rustig tempo (0,8 s).
+  { key: 'gangX1', name: 'Gang X1 (extreem laag, hoog tillen)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .65, H: 116, xcF: 32, xcR: -40, stride: 108, lift: 34, kFront: 1, kRear: 1, cycleSeconds: .8, fps: 20,
+    summary: 'extreme gang: laag (116 mm), pas 108 mm, voeten 34 mm omhoog met actieve knieën; balans niet gesimuleerd, eerst op de standaard en daarna voorzichtig op de vloer' },
+  // Gang X2a/X2b (2026-12-07): krabhouding (kFront -1: voorpoten naar voren gehoekt, voor-onderbenen/knieën naar binnen, kRear +1) op hetzelfde tempo als X1
+  // (0,8 s, 20 fps). Voorknie blijft binnen de -75° grens (het knelpunt van de krab: lager of grotere pas kan niet zonder die grens te raken). Niet in een echte test.
+  { key: 'gangX2a', name: 'Gang X2a (krab extreem laag, voeten vooruit)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .65, H: 126, xcF: 60, xcR: -45, stride: 40, lift: 16, liftR: 32, kFront: -1, kRear: 1, cycleSeconds: .8, fps: 20,
+    summary: 'krab: laag (126 mm), voorvoeten ver vooruit (60 mm voor de schouder), knieën naar binnen, voorvoet 16 mm en achtervoet 32 mm omhoog; korte pas door de -75° kniegrens' },
+  { key: 'gangX2b', name: 'Gang X2b (krab grote pas)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .65, H: 132, xcF: 35, xcR: -40, stride: 68, lift: 14, liftR: 32, kFront: -1, kRear: 1, cycleSeconds: .8, fps: 20,
+    summary: 'krab: lager (132 mm), voeten vooruit, grote pas (68 mm) met schouders, knieën naar binnen, voorvoet 14 mm en achtervoet 32 mm omhoog' },
 ];
 
 /** Bouwt een ingebouwde gang (conv 'robot', zonder klemmen: elke hoek valt binnen GANG_BOUNDS, anders een fout). */
 export function builtinGaitVariant(spec) {
   const n = spec.frames, keyframes = [], half = spec.stride / 2, smooth = u => (1 - Math.cos(Math.PI * u)) / 2;
-  const foot = (front, phase) => {   // steun: voet op de grondlijn, lineair naar achter; zwaai: cosinusboog omhoog en naar voor
-    const xc = front ? spec.xcF : spec.xcR;
-    if (phase < spec.duty) return { x: xc + half - spec.stride * phase / spec.duty, y: -spec.H };
+  const foot = (front, phase, leg) => {   // steun: voet op de grondlijn, lineair naar achter; zwaai: cosinusboog omhoog en naar voor
+    const xc = leg === 'RV' && spec.xcRV != null ? spec.xcRV : front ? spec.xcF : spec.xcR;   // xcRV (optioneel): eigen voetbaan-midden voor de rechtervoorpoot
+    const hh = front && spec.HF != null ? spec.HF : spec.H;   // HF (optioneel): eigen schouderhoogte voor de voorpoten (neus omlaag als < H)
+    if (phase < spec.duty) return { x: xc + half - spec.stride * phase / spec.duty, y: -hh };
     const u = (phase - spec.duty) / (1 - spec.duty);
-    return { x: xc - half + spec.stride * smooth(u), y: -spec.H + spec.lift * Math.sin(Math.PI * u) };
+    // liftR (optioneel): aparte zwaaihoogte voor de achterpoten; liftRV (optioneel): aparte zwaaihoogte voor alleen de rechtervoorpoot
+    const lift = leg === 'RV' && spec.liftRV != null ? spec.liftRV : front ? spec.lift : (spec.liftR ?? spec.lift);
+    return { x: xc - half + spec.stride * smooth(u), y: -hh + lift * Math.sin(Math.PI * u) };
   };
   const swing = { front: [1e9, -1e9], back: [1e9, -1e9] };
   for (let i = 0; i < n; i++) {
     const angles = {};
     for (const [leg, [side, front]] of Object.entries(GANG_LEGS)) {
-      const f = foot(front, (((i / n - spec.order[leg]) % 1) + 1) % 1), r = footToRobot(f.x, f.y, front ? spec.kFront : spec.kRear);
+      const f = foot(front, (((i / n - spec.order[leg]) % 1) + 1) % 1, leg), r = footToRobot(f.x, f.y, front ? spec.kFront : spec.kRear);
       if (!r) throw new Error(`${spec.name}: voet buiten bereik (frame ${i + 1}, ${leg}).`);
       for (const [joint, value] of [[`${side}-shoulder-joint`, r.s], [`${side}-knee-joint`, r.k]]) {
         const [lo, hi] = GANG_BOUNDS(joint);
@@ -353,6 +385,8 @@ export function builtinGaitVariant(spec) {
     }
     keyframes.push({ phase: round(i / n * 100, 2), angles });
   }
+  // reverse (optioneel): dezelfde beweging in omgekeerde tijdsrichting (stand 1 blijft stand 1, daarna n-1, n-2, ...): de robot loopt de andere kant op
+  if (spec.reverse) { const orig = keyframes.map(k => k.angles); keyframes.forEach((k, i) => { k.angles = orig[(n - i) % n]; }); }
   const limits = Object.fromEntries(GAIT_JOINTS.map(joint => [joint, GANG_BOUNDS(joint)]));
   const swingFront = round(swing.front[1] - swing.front[0], 0), swingBack = round(swing.back[1] - swing.back[0], 0);
   const note = `${spec.name}: ${spec.summary}. Pas ${spec.stride} mm, zwaaihoogte ${spec.lift} mm, schouderzwaai ${swingFront}° voor en ${swingBack}° achter (totaal), `
