@@ -314,6 +314,18 @@ export const GANG_SPECS = [
   // Gang 7b: zelfde optimalisatie, maar voor-onderbenen naar voor (kFront +1, familie van Gang 4). Voet tot 26 mm voorbij de eigen schouder.
   { key: 'gang7b', name: 'Gang 7b (sim, voorknieën naar voor)', frames: 16, order: { LV: 0, RA: .06, RV: .5, LA: .56 }, duty: .75, H: 122, xcF: -6, xcR: -31, stride: 40, lift: 22, kFront: 1, kRear: 1, cycleSeconds: .615, fps: 26,
     summary: 'zelfde optimalisatie met voor-onderbenen naar voor (zoals Gang 4): laag (122 mm), hogere zwaai; sim ca. 6,5 cm/s bij lage wrijving, maar andere houding dan Gang 3' },
+  // Gang K1 t/m K3: Krachtschouder-familie (kFront -1, kRear +1: schouders wijd naar buiten zoals Gang 3), met grote schouderzwaai (25-33°)
+  // binnen de harde -75° voorkniegrens. Geoptimaliseerd in PyBullet (USE_REALISM=True + speling 1,5-3,5°, 2026-12-06). Nog niet getest op de echte robot.
+  { key: 'gangK1', name: 'Gang K1 (krachtschouder stabiel)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .72, H: 134, xcF: 19, xcR: -25, stride: 82, lift: 13, kFront: -1, kRear: 1, cycleSeconds: .525, fps: 30.48,
+    summary: 'krabhouding met grote schouderzwaai (~30°), 72% steun; sim 18,7 cm/s bij μ 0,30, 1,8° RMS-kanteling, 0/10 vallen' },
+  { key: 'gangK2', name: 'Gang K2 (krachtschouder snel)', frames: 16, order: { LV: 0, RA: .98, RV: .5, LA: .48 }, duty: .64, H: 134, xcF: 15, xcR: -23, stride: 90, lift: 11, kFront: -1, kRear: 1, cycleSeconds: .485, fps: 32.99,
+    summary: 'krabhouding op maximale schouderzwaai (~33°) en pas (90 mm); sim 23,9 cm/s bij μ 0,30, 1,9° RMS-kanteling, 0/10 vallen' },
+  { key: 'gangK3', name: 'Gang K3 (krachtschouder terrein)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .68, H: 140, xcF: 14, xcR: -13, stride: 60, lift: 17, kFront: -1, kRear: 1, cycleSeconds: .615, fps: 26.02,
+    summary: 'krabhouding met hogere zwaai (17 mm) en ~26° schouderzwaai; laagste slip, beste op 10 mm drempel en asymmetrische grip (yaw 5,9°)' },
+  { key: 'gangK4', name: 'Gang K4 (krachtschouder lage-slip / rubber)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .7, H: 137, xcF: 14, xcR: -19, stride: 78, lift: 14, kFront: -1, kRear: 1, cycleSeconds: .64, fps: 25,
+    summary: 'krabhouding met grote schouderzwaai (~31°), realistische 25 fps, lage slip op rubber (μ 1,0) en koersvast bij 1 gladde poot (yaw 7,4°)' },
+  { key: 'gangK5', name: 'Gang K5 (krachtschouder golf, 3+ voeten)', frames: 16, order: GANG_GOLF, duty: .75, H: 135, xcF: 12, xcR: -12, stride: 84, lift: 12, kFront: -1, kRear: 1, cycleSeconds: .78, fps: 20.51,
+    summary: 'krabhouding in golfvolgorde (altijd ≥3 voeten aan de grond), grootste schouderzwaai (34°), laagste kanteling (1,3°), rustige 20,5 fps' },
 ];
 
 /** Bouwt een ingebouwde gang (conv 'robot', zonder klemmen: elke hoek valt binnen GANG_BOUNDS, anders een fout). */

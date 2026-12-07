@@ -374,6 +374,17 @@ SPECS = {
     # result of 'optimise 28 out.json 1' (front knees forward), fps 25.6 -> 26; = Gang 7b in gait.js
     'gang7b': {**GANG3, 'name': 'Gang 7b (sim, voorknieen naar voor)', 'order': {'LV': 0, 'RA': .06, 'RV': .5, 'LA': .56}, 'duty': .75,
                'H': 122, 'xcF': -6, 'xcR': -31, 'stride': 40, 'lift': 22, 'kFront': 1, 'cycleSeconds': .615, 'fps': 26},
+    # Gang K1..K3: Krachtschouder-familie (kFront=-1, kRear=+1, grote schouderzwaai 25-33 deg binnen -75 deg kniegrens, 2026-12-06); = gait.js
+    'gangK1': {**GANG3, 'name': 'Gang K1 (krachtschouder stabiel)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .72,
+               'H': 134, 'xcF': 19, 'xcR': -25, 'stride': 82, 'lift': 13, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .525, 'fps': 30.48},
+    'gangK2': {**GANG3, 'name': 'Gang K2 (krachtschouder snel)', 'order': {'LV': 0, 'RA': .98, 'RV': .5, 'LA': .48}, 'duty': .64,
+               'H': 134, 'xcF': 15, 'xcR': -23, 'stride': 90, 'lift': 11, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .485, 'fps': 32.99},
+    'gangK3': {**GANG3, 'name': 'Gang K3 (krachtschouder terrein)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .68,
+               'H': 140, 'xcF': 14, 'xcR': -13, 'stride': 60, 'lift': 17, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .615, 'fps': 26.02},
+    'gangK4': {**GANG3, 'name': 'Gang K4 (krachtschouder lage-slip / rubber)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .7,
+               'H': 137, 'xcF': 14, 'xcR': -19, 'stride': 78, 'lift': 14, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .64, 'fps': 25.0},
+    'gangK5': {**GANG3, 'name': 'Gang K5 (krachtschouder golf, 3+ voeten)', 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .75,
+               'H': 135, 'xcF': 12, 'xcR': -12, 'stride': 84, 'lift': 12, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .78, 'fps': 20.51},
 }
 # search space: name -> (low, high); fps follows from frames / cycle
 KFRONT = -1   # knee bend of the front legs: -1 = lower leg inward (Gang 3 'krab'), +1 = forward (Gang 4); 'optimise ... +1' switches

@@ -132,3 +132,30 @@ Doel: de sim-parameters (μ, servokoppel, servosnelheid, vertraging, speling, do
 **Daarna:** zet de gevonden waarden als vaste instellingen in `gait_lab.py`, draai `optimise` met de bestaande beloning (voethoogte en drempel) en voeg het resultaat als Gang 8 toe in `app/web/platform/gait.js` (`GANG_SPECS`, zoals Gang 7). Dat gebeurt pas na echte metingen.
 
 **Zelftest (synthetisch, 5 generaties):** de pijplijn draait en de fit komt dicht bij de (synthetische) snelheden, drift en vallen (verlies 0,10), maar de bekende parameters komen er niet uit terug (bv. μ 0,35 -> 0,46, speling 1,5 -> 2,6°, vertraging 40 -> 8 ms). Snelheid, drift en vallen alleen leggen deze parameters dus niet eenduidig vast: meet daarom ook de IMU-log en meer gangen, en lees spread_elite.
+
+## 7. Krachtschouder-familie: Gang K1 t/m K5 (simulatie, 2026-12-06)
+
+Toegevoegd aan `app/web/platform/gait.js` (`GANG_SPECS`) en `dev-tools/gait_lab.py` (`SPECS`). Alle vijf behouden exact de krabhouding en veilige vrijheidsgraden van Gang 3 (`kFront = -1`, `kRear = +1`, voorknie altijd ≥ −73,1° t.o.v. de −75° grens, geen klemmen), maar met grotere schouderzwaai (25–34°), hogere steunfractie en vlotter tempo. K4 en K5 zijn bovendien getraind op **stroef rubber ($\mu = 1{,}0$)** en **asymmetrische grip** (één poot verliest grip: $\mu = 0{,}10$ vs. $0{,}65$ op de andere drie).
+
+| Gang | Schouderzwaai (V / A) | Pas / steun / fps | Glad ($\mu=0{,}30$) | Rubber ($\mu=1{,}0$) | Asym. grip (yaw) | RMS-kanteling | Drempel 10 mm |
+|---|---|---|---|---|---|---|---|
+| **Gang 3** *(ref)* | 24,5° / 25,6° | 58 mm / 55% / 16 | 5,0 cm/s | 5,9 cm/s | 32,5° | 5,4° | 1/8 |
+| **Gang K5 (golf, 3+ voeten)** | **34,0° / 34,0°** | 84 mm / 75% / 20,5 | 12,2 cm/s | 11,4 cm/s | 9,3° | **1,3°** | 4/8 |
+| **Gang K4 (lage-slip / rubber)** | **31,1° / 28,5°** | 78 mm / 70% / 25,0 | 15,3 cm/s | 12,3 cm/s | 7,4° | 2,0° | 5/8 |
+| **Gang K3 (terrein)** | 25,7° / 25,1° | 60 mm / 68% / 26,0 | 12,1 cm/s | 10,3 cm/s | **5,9°** | 1,9° | **6/8** |
+| **Gang K1 (stabiel, snel)** | 29,5° / 28,0° | 82 mm / 72% / 30,5 | 19,6 cm/s | 15,8 cm/s | 8,9° | 1,6° | 5/8 |
+| **Gang K2 (turbo)** | 32,9° / 29,4° | 90 mm / 64% / 33,0 | **25,8 cm/s** | **21,7 cm/s** | 30,2° | 1,7° | 4/8 |
+
+**Aanbevolen testvolgorde op de echte robot (door een mens, volgens `_config/veiligheid-robot.md`):**
+1. **`Gang K5`** (rustigste 20,5 fps, altijd 3 voeten op de grond, grote 34° schouderzwaai) → eerst op standaard (`K` → `T`), dan op de vloer.
+2. **`Gang K4`** (25 fps, lage slip, ideaal met nieuwe rubber voetjes).
+3. **`Gang K3`** (26 fps, hoogste zwaai voor steentjes/drempel).
+4. **`Gang K1`** (30,5 fps, snelle stabiele draf).
+5. **`Gang K2`** (33 fps, maximale snelheid — stress-test voor echte servo's).
+
+**Controle (Claude, 2026-12-07, zelfde `gait_lab.py`, `USE_REALISM=True`):** de cijfers zijn reproduceerbaar (bv. K1 18,7, K2 23,9, K5 11,9 cm/s bij μ 0,30) en alle frames slagen voor `frame_checks` (max. hoek 73,1°, geen klem). Maar:
+- De sim-snelheden liggen **boven de kinematische bovengrens** pas/cyclus (K1 15,6, K2 18,6, K4 12,2, K5 10,8 cm/s; Gang 7 4,9). Sneller lopen dan de voeten kunnen duwen wijst op een sim-artefact (glijden of huppen). De absolute cijfers zijn dus te optimistisch; de volgorde tussen de gangen is wel bruikbaar.
+- K1 (30,48 fps) en K2 (32,99 fps) liggen op of boven het maximum van het fps-veld in de Gang-maker (30). Hoe snel de firmware een K-skill afspeelt is [ONBEKEND]: speelt hij trager, dan loopt de gang trager.
+- `gyro_reflex.h`: de roll-correctie draait beide schouders aan één kant dezelfde kant op. Met alleen schouders in het voor-achtervlak verandert dat de hoogte van die kant nauwelijks; voor roll zijn wellicht knie + schouder samen nodig. Of de reflex vóór of na de links/rechts-spiegeling van de firmware zit, bepaalt het teken: [ONBEKEND], eerst nagaan in de broncode.
+
+**Gyro-reflex:** test alle vijf eerst met de standaard BiBoard-gyro aan (commando `g` in de Gang-maker) + `K`/`T`. Een kant-en-klaar C++ voorstel voor een eigen PD + adaptieve gyro-reflex om te flashen staat klaar in `t1-elektronica/prototype/gyro-reflex/` (`gyro_reflex.h` + `README.md`). Nog niet getest op de echte robot.
