@@ -2,11 +2,18 @@
 // The page drives the robot (turn, stand still, wait); the server takes the frame, works out how far the robot
 // really turned and places everything. Without a connected robot you turn the robot (or the camera) by hand.
 import { h, clear, toast, api } from './ui.js';
+import { angleDiff } from '/web/bittle-link/sensors.js';
 
 const START_RATE = 25;       // degrees per second assumed for Petoi's turn on the spot until a step measures it
 const MAX_STEPS = 60;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const NECK_AXIS_TILT = 30 * Math.PI / 180;  // Bittle's neck axis leans forward (as in app/bittle_platform/scan.py)
+
+// The robot's own yaw (IMU, 'gp') gives the server's `gyro` field: degrees the body turned since the previous step,
+// positive = to the left, like `commanded`. [ONBEKEND] whether the firmware's yaw grows when turning left: if it turns
+// out the other way round on the real robot, set this to -1. Not yet checked on hardware (neither over USB nor BLE).
+const GYRO_SIGN = 1;
+const GYRO_WAIT_MS = 800;    // how long to wait for a fresh gp reading before the step goes without gyro
 
 /** Degrees a camera on the head looks left when the neck is at `neck` degrees (less than the neck turns). */
 function neckYaw(neck) {
@@ -18,6 +25,17 @@ export function initScan(root, { robot, twin, playSkill, onPose, mapApi, onScans
   let settings = null, scans = [], selected = null, running = null, mapName = '';
   let bodyTurn = 0;            // degrees the body turned in this page's last scan (the 3D surroundings turn with it)
   let nextPhoto = null;        // resolves the wait for "Volgende foto" in hand mode
+  let yawMark = null;          // the robot's yaw (degrees) at the previous step; null when there is none yet
+
+  /** {gyro} for the next step: the yaw the robot turned since the previous step, or {} without a fresh IMU reading. */
+  async function gyroStep() {
+    if (!robot.connected || !robot.freshImu) { yawMark = null; return {}; }
+    const reading = await robot.freshImu(GYRO_WAIT_MS).catch(() => null);
+    if (!reading || !Number.isFinite(reading.yaw)) { yawMark = null; return {}; }
+    const before = yawMark;
+    yawMark = reading.yaw;
+    return before === null ? {} : { gyro: +(GYRO_SIGN * angleDiff(reading.yaw, before)).toFixed(2) };
+  }
 
   const where = h('p', { class: 'note' });
   const startButton = h('button', { type: 'button', class: 'primary', onclick: () => run().catch(failed) }, 'Scan hier');
@@ -96,6 +114,7 @@ export function initScan(root, { robot, twin, playSkill, onPose, mapApi, onScans
       ? 'De robot is niet verbonden: zonder robot kan het hoofd niet zwaaien. Draai de camera met de hand, telkens een stukje naar links.'
       : 'De robot is niet verbonden: draai hem (of de camera) met de hand, telkens een stukje naar links.');
     running = { stopped: false, byHand, started: performance.now() };
+    yawMark = null;
     startButton.disabled = true;
     stopButton.hidden = false;
     photoButton.hidden = !byHand;
@@ -124,7 +143,7 @@ export function initScan(root, { robot, twin, playSkill, onPose, mapApi, onScans
     const bodyTarget = 2 * neckYaw(range) - stepYaw;  // the next sweep's first photo overlaps the last one
     let rate = START_RATE, sweeps = 0;
     const take = async (body) => {
-      scan = await api(`/api/scans/${scan.id}/step`, 'POST', body);
+      scan = await api(`/api/scans/${scan.id}/step`, 'POST', { ...body, ...await gyroStep() });
       show(scan);
       return scan;
     };
@@ -168,7 +187,7 @@ export function initScan(root, { robot, twin, playSkill, onPose, mapApi, onScans
 
   // Body scan: the whole robot turns a step at a time (or is turned by hand).
   async function bodyScan(scan, byHand) {
-    scan = await api(`/api/scans/${scan.id}/step`, 'POST', { commanded: 0 });
+    scan = await api(`/api/scans/${scan.id}/step`, 'POST', { commanded: 0, ...await gyroStep() });
     show(scan);
     const target = settings.scan.step;
     let rate = START_RATE;
@@ -185,7 +204,7 @@ export function initScan(root, { robot, twin, playSkill, onPose, mapApi, onScans
       }
       if (running.stopped) break;
       progress.textContent = `Stap ${scan.steps.length}: foto en meting…`;
-      scan = await api(`/api/scans/${scan.id}/step`, 'POST', { commanded });
+      scan = await api(`/api/scans/${scan.id}/step`, 'POST', { commanded, ...await gyroStep() });
       const last = scan.steps[scan.steps.length - 1];
       if (!byHand && last.method === 'image' && seconds) rate = Math.min(120, Math.max(3, (rate + last.turn / seconds) / 2));
       show(scan);
@@ -380,5 +399,7 @@ export function initScan(root, { robot, twin, playSkill, onPose, mapApi, onScans
       }
     },
     refreshMotions: () => settings && renderSettings(),
+    /** De instellingen zijn elders gewijzigd (bv. Robottest): opnieuw laden. */
+    async reloadSettings() { settings = await api('/api/settings'); renderSettings(); },
   };
 }

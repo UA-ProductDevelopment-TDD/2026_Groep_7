@@ -12,7 +12,7 @@ from pathlib import Path
 # beschrijven bewust wat er vroeger of in vorige jaren stond
 HISTORISCH = {"STRUCTUUR.md", "BESLUITEN.md", "LOGBOEK.md", "shared/vorige-jaren/README.md"}
 root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
-files = [f for f in subprocess.check_output(["git", "ls-files", "*.md"], cwd=root, text=True).split()
+files = [f for f in subprocess.check_output(["git", "-c", "core.quotepath=false", "ls-files", "*.md"], cwd=root, text=True, encoding="utf-8").splitlines()
          if not f.startswith("shared/bronnen/") and f not in HISTORISCH]
 SKIP = ("oplevering/README.md", "simulation/test_bittle.py",  # bestaan (nog) niet, bewust
         "...", "<", "*", "lokaal/", "prototype/", "concept.md", "http", "$", "~")

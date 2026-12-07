@@ -3,6 +3,7 @@
 // "Test" wiggles one servo so you can see which leg moves and which way.
 import { h, clear, toast, api, JOINT_NAMES, JOINTS } from './ui.js';
 
+const MODEL_NAMES = { stock: 'Bittle (standaard)', crab: 'krabpoten', try2: 'nieuwe bovenpoot Try 2', try3: 'nieuwe bovenpoot Try 3' };
 const WIGGLE = 15;  // degrees a test moves a servo, there and back
 
 export function initMotors(root, { robot, getModel, getPose, onLayout }) {
@@ -51,7 +52,7 @@ export function initMotors(root, { robot, getModel, getPose, onLayout }) {
     draft = structuredClone(layouts[getModel()]);
     dirty = false;
     saveButton.textContent = 'Opslaan';
-    title.textContent = `Model: ${getModel() === 'crab' ? 'krabpoten' : 'Bittle (standaard)'}. Servo = gewrichtshoek × richting + nulpunt.`;
+    title.textContent = `Model: ${MODEL_NAMES[getModel()] || getModel()}. Servo = gewrichtshoek × richting + nulpunt.`;
     clear(table, JOINTS.filter(joint => draft[joint]).map(row));
   }
 

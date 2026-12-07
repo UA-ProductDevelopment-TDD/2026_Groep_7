@@ -1,29 +1,36 @@
 // The real robot: the Bluetooth/USB link of Bittle Link (OpenCat protocol), plus the motor layout that turns the
 // 3D robot's joint angles into servo angles and back: servo = joint x direction + zero offset.
 import { createLink } from '/web/bittle-link/link.js';
+import { teamNul, isLegJoint, twinToRobot, robotToTwin } from './translation.js';
 
-const SEND_EVERY_MS = 50;  // at most 20 poses a second: Bluetooth carries about that many 20-byte packets
+const SEND_EVERY_MS = 33;  // at most ~30 poses a second; above ~20/s Bluetooth may drop frames [not measured]
 
 export function createRobot() {
   const link = createLink();
   let layout = null;         // {joint: {servo, sign, offset}}
-  let pending = null, sending = false, lastSent = 0, timer = 0;
+  let pending = null, pendingDirect = false, sending = false, lastSent = 0, timer = 0;
   let mirror = false;        // true while the robot's real joint angles drive the 3D robot
   const listeners = { pose: [] };
 
+  // Met "Nulstand: team-nul" aan (translation.js) gaan de pootgewrichten via de team-nul-formule (robothoek = servohoek); het motorplan
+  // geeft dan alleen het servonummer (teken en nulpunt van het motorplan tellen voor de poten niet mee). De nek blijft via het motorplan.
   const toServo = (joint, angle) => {
     const entry = layout?.[joint];
-    return entry ? Math.max(-125, Math.min(125, Math.round(angle * entry.sign + entry.offset))) : null;
+    if (!entry) return null;
+    const value = teamNul.on && isLegJoint(joint) ? twinToRobot(joint, angle) : angle * entry.sign + entry.offset;
+    return Math.max(-125, Math.min(125, Math.round(value)));
   };
   const toJoint = (joint, servoAngle) => {
     const entry = layout[joint];
-    return (servoAngle - entry.offset) / entry.sign;
+    return teamNul.on && isLegJoint(joint) ? robotToTwin(joint, servoAngle) : (servoAngle - entry.offset) / entry.sign;
   };
 
   /** Send a pose (joint degrees) as one binary I packet; poses that come faster than the link replace each other. */
-  function sendPose(pose) {
+  function sendPose(pose, { direct = false } = {}) {
     if (!link.connected || !layout) return;
+    // direct: the angles are already robot (servo) angles, e.g. after the Gait maker's translation table; layout only gives the servo number
     pending = pose;
+    pendingDirect = direct;
     if (sending || timer) return;
     const wait = Math.max(0, lastSent + SEND_EVERY_MS - performance.now());
     timer = setTimeout(flush, wait);
@@ -32,11 +39,11 @@ export function createRobot() {
   async function flush() {
     timer = 0;
     if (!pending || !link.connected) return;
-    const pose = pending;
+    const pose = pending, direct = pendingDirect;
     pending = null;
     const pairs = [];
     for (const [joint, angle] of Object.entries(pose)) {
-      const servo = layout[joint]?.servo, value = toServo(joint, angle);
+      const servo = layout[joint]?.servo, value = direct ? Math.max(-125, Math.min(125, Math.round(angle))) : toServo(joint, angle);
       if (servo !== undefined && value !== null) pairs.push(servo, value);
     }
     if (!pairs.length) return;
@@ -49,7 +56,7 @@ export function createRobot() {
       link.dispatchEvent(new CustomEvent('log', { detail: { kind: 'ERROR', message: error.message } }));
     } finally {
       sending = false;
-      if (pending) sendPose(pending);
+      if (pending) sendPose(pending, { direct: pendingDirect });
     }
   }
 
@@ -82,5 +89,13 @@ export function createRobot() {
       if (link.connected) await link.press('#on', 'Live meelezen stoppen');
     },
     get mirroring() { return mirror; },
+    /** Gyro (IMU) and battery of the real robot; the readings arrive as 'imu' and 'battery' events on `link`. */
+    get imu() { return link.lastImu; },
+    get battery() { return link.lastBattery; },
+    readImu: () => link.readImu(),
+    streamImu: on => link.streamImu(on),
+    readBattery: () => link.readBattery(),
+    /** One fresh IMU reading, or null when the robot does not answer within `timeoutMs` (or is not connected). */
+    async freshImu(timeoutMs = 800) { return link.connected ? link.requestImu(timeoutMs) : null; },
   };
 }

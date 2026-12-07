@@ -285,6 +285,47 @@ class ServerTest(unittest.TestCase):
         platform_server.store = cls.saved_store
         shutil.rmtree(cls.folder)
 
+    def test_new_leg_models(self):
+        """Try 2 and Try 3 (hardware team's longer upper legs): URDF and STL are served, the knees sit the measured distance
+        away and the constants in newlegs.py match the STL files."""
+        import math
+        import xml.etree.ElementTree as ET
+        from urllib.parse import urljoin
+        from bittle_platform import newlegs
+        c = self.client
+        models = {m['id']: m for m in c.get('/api/models').json()}
+        stock = ET.parse(newlegs.BITTLE / 'bittle.urdf').getroot()
+        reach = lambda root, leg: math.hypot(*[float(v) for v in next(
+            j for j in root.findall('joint') if j.get('name') == leg + '-knee-joint').find('origin').get('xyz').split()[:2]])
+        for variant, spec in newlegs.VARIANTS.items():
+            url = models[variant]['urdf']
+            self.assertEqual(url, f'/assets/bittle/legs/bittle-{variant}.urdf')
+            response = c.get(url)
+            self.assertEqual(response.status_code, 200)
+            root = ET.fromstring(response.content)
+            meshes = {m.get('filename') for m in root.iter('mesh')}
+            self.assertIn(spec['file'], meshes)
+            for name in meshes:  # every mesh the page will fetch exists
+                self.assertEqual(c.get(urljoin(url, name)).status_code, 200, name)
+            for leg in newlegs.LEGS:
+                grown = reach(root, leg) - reach(stock, leg)
+                self.assertAlmostEqual(grown * 1000, newlegs.spacing(variant) - newlegs.STOCK_HOLE_SPACING, delta=0.05)
+            stl = newlegs.LEGS_DIR / spec['file']
+            measured = newlegs.measure(stl)
+            self.assertAlmostEqual(measured['max'][1] - measured['min'][1], spec['length'], delta=0.05)
+            self.assertAlmostEqual(measured['volume'], spec['volume'], delta=1.0)
+            if 'opzet_offset' in spec:  # Try 2: bar and opzetstuk (assembly STL) are both drawn; pivots = centres of the half-round tips
+                self.assertIn(spec['opzet'], meshes)
+                self.assertTrue((newlegs.LEGS_DIR / 'upper_leg_try2_assembly.stl').is_file())
+                self.assertAlmostEqual(newlegs.spacing(variant), spec['knee_pivot'][1] - spec['hip_pivot'][1], delta=0.01)
+                self.assertAlmostEqual(measured['max'][1] - spec['knee_pivot'][1], 7.5, delta=0.05)
+                self.assertAlmostEqual(spec['hip_pivot'][1] - measured['min'][1], 7.5, delta=0.05)
+            self.assertGreater(newlegs.hole_vertices(stl, spec['hip_hole'][:2]), 10)
+            self.assertGreater(newlegs.hole_vertices(stl, spec['knee_hole'][:2]), 10)
+            self.assertTrue((newlegs.LEGS_DIR / spec['opzet']).is_file())
+            self.assertEqual(c.get('/api/layouts').json()[variant].keys(), c.get('/api/layouts').json()['stock'].keys())
+        self.assertEqual(c.put('/api/layouts/try2', json=c.get('/api/layouts').json()['try2']).status_code, 200)
+
     def test_models_layout_and_skills(self):
         c = self.client
         models = {m['id']: m for m in c.get('/api/models').json()}

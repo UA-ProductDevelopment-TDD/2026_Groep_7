@@ -5,8 +5,11 @@
 // (which shows the ground) folds onto the floor and the rest stands up as a wall.
 //
 // Neighbouring photos of a scan overlap; each one shows only its own slice (halfway to the photos either side), so the
-// slices join into one ring round the robot. The robot stays at the centre of the 3D view facing +y: the map is turned
-// and moved so that its robot pose (plus what the body turned during a running scan) lands there.
+// slices join into one ring round the camera.
+//
+// The photos are drawn in MAP coordinates (x east, y north, z up, metres) at the position where each scan was taken
+// (steps[].view.x/y/z/heading): the same frame as the map, the walls (world3d.js) and the robot twin, which stands at
+// its own map pose. The robot pose arguments of set() are therefore not needed any more and are ignored.
 import * as THREE from 'three';
 
 const SEGMENTS = 12;           // grid of a photo surface: enough to bend it onto the floor smoothly
@@ -38,13 +41,9 @@ export function createEnvironment(twin) {
     return textures.get(url);
   }
 
-  // Map (x east, y north, headings counter-clockwise from east) to the 3D view (robot at 0, facing +y, z up).
+  // The scene is the map frame, so map coordinates are used as they are.
   function toView() {
-    const turn = radians(90 - (pose.heading + bodyTurn)), c = Math.cos(turn), s = Math.sin(turn);
-    return {
-      point: (x, y) => [(x - pose.x) * c - (y - pose.y) * s, (x - pose.x) * s + (y - pose.y) * c],
-      angle: heading => heading + 90 - (pose.heading + bodyTurn),
-    };
+    return { point: (x, y) => [x, y], angle: heading => heading };
   }
 
   // The part of the turn round the camera that each photo shows: halfway to its neighbours (plus a little overlap).
@@ -120,7 +119,7 @@ export function createEnvironment(twin) {
       child.material?.dispose();
     }
     const used = new Set();
-    if (shown && pose) {
+    if (shown) {
       const map = toView();
       for (const scan of scans) {
         const steps = scan.steps.filter(step => step.view);

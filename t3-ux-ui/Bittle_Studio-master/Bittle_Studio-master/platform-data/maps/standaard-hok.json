@@ -1,0 +1,229 @@
+{
+ "format": "bittle-map",
+ "version": 1,
+ "name": "standaard-hok",
+ "notes": "Standaard hok, uit schets. Oorsprong = zuidwest-binnenhoek van het hek; x oost, y noord. Schaal: robotlengte 0.2 m = 81 px (aanname, [ONBEKEND] meet de echte Bittle). Dock: x,y = robotmidden als de robot gedockt staat (neus tegen de dock), heading 0 = naar het oosten (de robot loopt het dock in). Aanloop = (2.04, 0.24), 0.35 m voor de dockpositie, kijkrichting 0. Deur: opening in de zuidmuur van het hok. Markers: zie docs/standaard-hok.md. Gegenereerd met dev-tools/marker_coverage.py --build-map.",
+ "size": [
+  3.0,
+  2.0
+ ],
+ "items": [
+  {
+   "id": "hek",
+   "kind": "fence",
+   "label": "Omheining",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     2.78,
+     0
+    ],
+    [
+     2.78,
+     1.53
+    ],
+    [
+     0,
+     1.53
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "hok",
+   "kind": "house",
+   "label": "Kippenhok",
+   "x": 1.225,
+   "y": 0.85,
+   "w": 0.99,
+   "h": 0.64
+  },
+  {
+   "id": "eieren",
+   "kind": "zone",
+   "label": "Eieren",
+   "x": 1.59,
+   "y": 0.845,
+   "w": 0.18,
+   "h": 0.41
+  },
+  {
+   "id": "deur",
+   "kind": "zone",
+   "label": "Deur",
+   "x": 0.96,
+   "y": 0.53,
+   "w": 0.26,
+   "h": 0.04
+  },
+  {
+   "id": "dock",
+   "kind": "dock",
+   "label": "Dock",
+   "x": 2.39,
+   "y": 0.24,
+   "heading": 0
+  },
+  {
+   "id": "aanloop",
+   "kind": "label",
+   "label": "Aanloop",
+   "x": 2.04,
+   "y": 0.24
+  }
+ ],
+ "markers": [
+  {
+   "id": 0,
+   "x": 2.78,
+   "y": 0.24,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "A · Dock"
+  },
+  {
+   "id": 1,
+   "x": 2.78,
+   "y": 0.52,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "B · Dock hulp, oostrand"
+  },
+  {
+   "id": 2,
+   "x": 0.78,
+   "y": 0.53,
+   "yaw": -90,
+   "size_m": 0.08,
+   "height_m": 0.1,
+   "label": "C · Hok hoek ZW zuidmuur, deur westkant"
+  },
+  {
+   "id": 3,
+   "x": 1.2,
+   "y": 0.53,
+   "yaw": -90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "D · Deur oostkant, zuidmuur"
+  },
+  {
+   "id": 4,
+   "x": 0.73,
+   "y": 0.61,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "E · Hok hoek ZW westmuur"
+  },
+  {
+   "id": 5,
+   "x": 0.73,
+   "y": 1.09,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "F · Hok hoek NW westmuur"
+  },
+  {
+   "id": 6,
+   "x": 1.72,
+   "y": 0.61,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "G · Hok hoek ZO oostmuur"
+  },
+  {
+   "id": 7,
+   "x": 1.72,
+   "y": 1.09,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "H · Hok hoek NO oostmuur"
+  },
+  {
+   "id": 8,
+   "x": 0.0,
+   "y": 0.4,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "I · Hek west, zuid"
+  },
+  {
+   "id": 9,
+   "x": 0.0,
+   "y": 0.8,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "J · Hek west, midden"
+  },
+  {
+   "id": 10,
+   "x": 0.0,
+   "y": 1.15,
+   "yaw": 0,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "K · Hek west, noord"
+  },
+  {
+   "id": 11,
+   "x": 1.0,
+   "y": 0.0,
+   "yaw": 90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "L · Hek zuid, west"
+  },
+  {
+   "id": 12,
+   "x": 1.3,
+   "y": 0.0,
+   "yaw": 90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "M · Hek zuid, oost"
+  },
+  {
+   "id": 13,
+   "x": 2.78,
+   "y": 1.0,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "N · Hek oost, zuid"
+  },
+  {
+   "id": 14,
+   "x": 2.78,
+   "y": 1.3,
+   "yaw": 180,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "O · Hek oost, noord"
+  },
+  {
+   "id": 15,
+   "x": 1.4,
+   "y": 1.53,
+   "yaw": -90,
+   "size_m": 0.1,
+   "height_m": 0.1,
+   "label": "P · Hek noord, midden"
+  }
+ ],
+ "robot": {
+  "x": 0.96,
+  "y": 0.34,
+  "heading": 90
+ }
+}

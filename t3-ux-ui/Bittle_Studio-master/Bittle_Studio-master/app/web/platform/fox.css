@@ -1,0 +1,13 @@
+.fox-panel { display: grid; gap: .6rem; }
+.fox-panel h3, .fox-panel h4 { margin: 0; }
+.fox-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.fox-banner { background: #c62828; color: #fff; font-weight: 700; padding: .6rem .8rem; border-radius: 6px; text-align: center; }
+.fox-banner[hidden] { display: none; }
+.fox-bar { display: grid; grid-template-columns: 6rem 1fr 3rem; gap: .4rem; align-items: center; font-size: .85rem; }
+.fox-track { background: rgba(128, 128, 128, .25); border-radius: 4px; height: .7rem; overflow: hidden; }
+.fox-fill { display: block; height: 100%; background: #e07b00; }
+.fox-pct { text-align: right; }
+.fox-settings { display: grid; gap: .3rem; }
+.fox-field { display: grid; grid-template-columns: 11rem 1fr; gap: .4rem; align-items: center; }
+.fox-log { margin: 0; padding-left: 1.2rem; font-size: .8rem; max-height: 8rem; overflow: auto; }
+.fox-counts, .fox-state { font-size: .85rem; }
