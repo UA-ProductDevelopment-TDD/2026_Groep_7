@@ -1,0 +1,1519 @@
+{
+ "best": {
+  "name": "gang_AT_AT",
+  "frames": 32,
+  "order": {
+   "LA": 0,
+   "LV": 0.25,
+   "RA": 0.5,
+   "RV": 0.75
+  },
+  "duty": 0.82,
+  "H": 138,
+  "xcF": 3,
+  "xcR": -9,
+  "stride": 58,
+  "lift": 16,
+  "kFront": -1,
+  "kRear": 1,
+  "cycleSeconds": 1.375,
+  "fps": 23.27
+ },
+ "validation_score": 2.73,
+ "ranked": [
+  [
+   2.73,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.82,
+    "H": 138,
+    "xcF": 3,
+    "xcR": -9,
+    "stride": 58,
+    "lift": 16,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.375,
+    "fps": 23.27
+   }
+  ],
+  [
+   2.09,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 136,
+    "xcF": 0,
+    "xcR": -6,
+    "stride": 53,
+    "lift": 13,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.312,
+    "fps": 24.38
+   }
+  ],
+  [
+   1.88,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 141,
+    "xcF": 0,
+    "xcR": -4,
+    "stride": 55,
+    "lift": 19,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.75,
+    "fps": 18.29
+   }
+  ],
+  [
+   1.27,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 137,
+    "xcF": 8,
+    "xcR": -7,
+    "stride": 53,
+    "lift": 15,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.562,
+    "fps": 20.48
+   }
+  ],
+  [
+   1.26,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 138,
+    "xcF": -1,
+    "xcR": -10,
+    "stride": 56,
+    "lift": 13,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.75,
+    "fps": 18.29
+   }
+  ],
+  [
+   1.25,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 140,
+    "xcF": 0,
+    "xcR": 0,
+    "stride": 56,
+    "lift": 16,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.625,
+    "fps": 19.69
+   }
+  ],
+  [
+   1.07,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 140,
+    "xcF": 0,
+    "xcR": -9,
+    "stride": 53,
+    "lift": 18,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 2.0,
+    "fps": 16.0
+   }
+  ],
+  [
+   1.06,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 137,
+    "xcF": 10,
+    "xcR": -13,
+    "stride": 50,
+    "lift": 16,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.562,
+    "fps": 20.48
+   }
+  ],
+  [
+   1.04,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 139,
+    "xcF": 7,
+    "xcR": -5,
+    "stride": 68,
+    "lift": 14,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 2.0,
+    "fps": 16.0
+   }
+  ],
+  [
+   1.03,
+   {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 139,
+    "xcF": 9,
+    "xcR": -6,
+    "stride": 52,
+    "lift": 15,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.5,
+    "fps": 21.33
+   }
+  ]
+ ],
+ "history": [
+  {
+   "gen": 0,
+   "best": 1.04,
+   "elite_mean": -0.6425244306890173,
+   "sigma": 0.22,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.79,
+    "H": 142,
+    "xcF": 0,
+    "xcR": 1,
+    "stride": 50,
+    "lift": 18,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.562,
+    "fps": 20.48
+   }
+  },
+  {
+   "gen": 1,
+   "best": -1.2,
+   "elite_mean": -1.9914771874269224,
+   "sigma": 0.187,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 140,
+    "xcF": -10,
+    "xcR": 5,
+    "stride": 40,
+    "lift": 12,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.875,
+    "fps": 17.07
+   }
+  },
+  {
+   "gen": 2,
+   "best": -0.32,
+   "elite_mean": -0.6381732517061438,
+   "sigma": 0.206,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 139,
+    "xcF": -10,
+    "xcR": 3,
+    "stride": 38,
+    "lift": 15,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.5,
+    "fps": 21.33
+   }
+  },
+  {
+   "gen": 3,
+   "best": -2.21,
+   "elite_mean": -3.3706577804946054,
+   "sigma": 0.175,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 141,
+    "xcF": 8,
+    "xcR": -3,
+    "stride": 39,
+    "lift": 16,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.562,
+    "fps": 20.48
+   }
+  },
+  {
+   "gen": 4,
+   "best": -1.03,
+   "elite_mean": -2.407159978003572,
+   "sigma": 0.192,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 139,
+    "xcF": -1,
+    "xcR": 0,
+    "stride": 54,
+    "lift": 12,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.812,
+    "fps": 17.66
+   }
+  },
+  {
+   "gen": 5,
+   "best": -1.54,
+   "elite_mean": -2.427518512246387,
+   "sigma": 0.163,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 142,
+    "xcF": 1,
+    "xcR": 2,
+    "stride": 37,
+    "lift": 12,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.688,
+    "fps": 18.96
+   }
+  },
+  {
+   "gen": 6,
+   "best": -1.28,
+   "elite_mean": -1.5782859801712104,
+   "sigma": 0.18,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 140,
+    "xcF": 0,
+    "xcR": -6,
+    "stride": 38,
+    "lift": 15,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.625,
+    "fps": 19.69
+   }
+  },
+  {
+   "gen": 7,
+   "best": -1.15,
+   "elite_mean": -1.5358411500289468,
+   "sigma": 0.198,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 139,
+    "xcF": -2,
+    "xcR": -21,
+    "stride": 40,
+    "lift": 16,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.312,
+    "fps": 24.38
+   }
+  },
+  {
+   "gen": 8,
+   "best": -0.77,
+   "elite_mean": -2.4886787886706823,
+   "sigma": 0.168,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 136,
+    "xcF": 0,
+    "xcR": -6,
+    "stride": 53,
+    "lift": 13,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.312,
+    "fps": 24.38
+   }
+  },
+  {
+   "gen": 9,
+   "best": 0.46,
+   "elite_mean": -0.3943159121945276,
+   "sigma": 0.185,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 138,
+    "xcF": -1,
+    "xcR": -10,
+    "stride": 56,
+    "lift": 13,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.75,
+    "fps": 18.29
+   }
+  },
+  {
+   "gen": 10,
+   "best": -0.91,
+   "elite_mean": -10.734257412725286,
+   "sigma": 0.157,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 139,
+    "xcF": 7,
+    "xcR": -5,
+    "stride": 68,
+    "lift": 14,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 2.0,
+    "fps": 16.0
+   }
+  },
+  {
+   "gen": 11,
+   "best": 0.63,
+   "elite_mean": -1.275043639342193,
+   "sigma": 0.173,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 140,
+    "xcF": 0,
+    "xcR": -9,
+    "stride": 53,
+    "lift": 18,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 2.0,
+    "fps": 16.0
+   }
+  },
+  {
+   "gen": 12,
+   "best": 0.42,
+   "elite_mean": -5.591125950102868,
+   "sigma": 0.147,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.81,
+    "H": 141,
+    "xcF": 0,
+    "xcR": -4,
+    "stride": 55,
+    "lift": 19,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.75,
+    "fps": 18.29
+   }
+  },
+  {
+   "gen": 13,
+   "best": 0.85,
+   "elite_mean": -7.398825986617766,
+   "sigma": 0.125,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.82,
+    "H": 138,
+    "xcF": 3,
+    "xcR": -9,
+    "stride": 58,
+    "lift": 16,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.375,
+    "fps": 23.27
+   }
+  },
+  {
+   "gen": 14,
+   "best": -0.59,
+   "elite_mean": -1.0728543191744728,
+   "sigma": 0.137,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 139,
+    "xcF": 9,
+    "xcR": -6,
+    "stride": 52,
+    "lift": 15,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.5,
+    "fps": 21.33
+   }
+  },
+  {
+   "gen": 15,
+   "best": 0.0,
+   "elite_mean": -3.878721794035781,
+   "sigma": 0.117,
+   "spec": {
+    "name": "gang_AT_AT",
+    "frames": 32,
+    "order": {
+     "LA": 0,
+     "LV": 0.25,
+     "RA": 0.5,
+     "RV": 0.75
+    },
+    "duty": 0.8,
+    "H": 137,
+    "xcF": 10,
+    "xcR": -13,
+    "stride": 50,
+    "lift": 16,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.562,
+    "fps": 20.48
+   }
+  }
+ ],
+ "frames": [
+  {
+   "left-front-shoulder-joint": -7.4,
+   "left-front-knee-joint": -44.6,
+   "right-front-shoulder-joint": -22.6,
+   "right-front-knee-joint": -46.5,
+   "right-back-shoulder-joint": 23.0,
+   "right-back-knee-joint": 46.2,
+   "left-back-shoulder-joint": 7.9,
+   "left-back-knee-joint": 45.0
+  },
+  {
+   "left-front-shoulder-joint": -6.2,
+   "left-front-knee-joint": -43.9,
+   "right-front-shoulder-joint": -21.9,
+   "right-front-knee-joint": -46.9,
+   "right-back-shoulder-joint": 23.7,
+   "right-back-knee-joint": 45.7,
+   "left-back-shoulder-joint": 9.1,
+   "left-back-knee-joint": 45.6
+  },
+  {
+   "left-front-shoulder-joint": -5.0,
+   "left-front-knee-joint": -43.0,
+   "right-front-shoulder-joint": -21.1,
+   "right-front-knee-joint": -47.3,
+   "right-back-shoulder-joint": 24.4,
+   "right-back-knee-joint": 45.0,
+   "left-back-shoulder-joint": 10.2,
+   "left-back-knee-joint": 46.2
+  },
+  {
+   "left-front-shoulder-joint": -9.9,
+   "left-front-knee-joint": -56.2,
+   "right-front-shoulder-joint": -20.3,
+   "right-front-knee-joint": -47.6,
+   "right-back-shoulder-joint": 25.0,
+   "right-back-knee-joint": 44.3,
+   "left-back-shoulder-joint": 11.2,
+   "left-back-knee-joint": 46.7
+  },
+  {
+   "left-front-shoulder-joint": -17.9,
+   "left-front-knee-joint": -69.1,
+   "right-front-shoulder-joint": -19.4,
+   "right-front-knee-joint": -47.8,
+   "right-back-shoulder-joint": 25.6,
+   "right-back-knee-joint": 43.5,
+   "left-back-shoulder-joint": 12.3,
+   "left-back-knee-joint": 47.1
+  },
+  {
+   "left-front-shoulder-joint": -26.2,
+   "left-front-knee-joint": -74.2,
+   "right-front-shoulder-joint": -18.6,
+   "right-front-knee-joint": -47.9,
+   "right-back-shoulder-joint": 26.2,
+   "right-back-knee-joint": 42.6,
+   "left-back-shoulder-joint": 13.3,
+   "left-back-knee-joint": 47.4
+  },
+  {
+   "left-front-shoulder-joint": -32.0,
+   "left-front-knee-joint": -70.2,
+   "right-front-shoulder-joint": -17.7,
+   "right-front-knee-joint": -48.0,
+   "right-back-shoulder-joint": 26.7,
+   "right-back-knee-joint": 41.6,
+   "left-back-shoulder-joint": 14.3,
+   "left-back-knee-joint": 47.7
+  },
+  {
+   "left-front-shoulder-joint": -32.7,
+   "left-front-knee-joint": -58.0,
+   "right-front-shoulder-joint": -16.7,
+   "right-front-knee-joint": -48.0,
+   "right-back-shoulder-joint": 27.2,
+   "right-back-knee-joint": 40.5,
+   "left-back-shoulder-joint": 15.3,
+   "left-back-knee-joint": 47.8
+  },
+  {
+   "left-front-shoulder-joint": -27.5,
+   "left-front-knee-joint": -39.9,
+   "right-front-shoulder-joint": -15.8,
+   "right-front-knee-joint": -47.9,
+   "right-back-shoulder-joint": 27.7,
+   "right-back-knee-joint": 39.3,
+   "left-back-shoulder-joint": 16.2,
+   "left-back-knee-joint": 47.9
+  },
+  {
+   "left-front-shoulder-joint": -27.0,
+   "left-front-knee-joint": -41.0,
+   "right-front-shoulder-joint": -14.8,
+   "right-front-knee-joint": -47.8,
+   "right-back-shoulder-joint": 28.1,
+   "right-back-knee-joint": 38.0,
+   "left-back-shoulder-joint": 17.2,
+   "left-back-knee-joint": 48.0
+  },
+  {
+   "left-front-shoulder-joint": -26.5,
+   "left-front-knee-joint": -42.1,
+   "right-front-shoulder-joint": -13.8,
+   "right-front-knee-joint": -47.5,
+   "right-back-shoulder-joint": 28.4,
+   "right-back-knee-joint": 36.5,
+   "left-back-shoulder-joint": 18.1,
+   "left-back-knee-joint": 48.0
+  },
+  {
+   "left-front-shoulder-joint": -25.9,
+   "left-front-knee-joint": -43.0,
+   "right-front-shoulder-joint": -12.8,
+   "right-front-knee-joint": -47.2,
+   "right-back-shoulder-joint": 33.5,
+   "right-back-knee-joint": 51.4,
+   "left-back-shoulder-joint": 19.0,
+   "left-back-knee-joint": 47.9
+  },
+  {
+   "left-front-shoulder-joint": -25.3,
+   "left-front-knee-joint": -43.9,
+   "right-front-shoulder-joint": -11.8,
+   "right-front-knee-joint": -46.9,
+   "right-back-shoulder-joint": 34.9,
+   "right-back-knee-joint": 66.3,
+   "left-back-shoulder-joint": 19.8,
+   "left-back-knee-joint": 47.7
+  },
+  {
+   "left-front-shoulder-joint": -24.7,
+   "left-front-knee-joint": -44.7,
+   "right-front-shoulder-joint": -10.7,
+   "right-front-knee-joint": -46.4,
+   "right-back-shoulder-joint": 30.6,
+   "right-back-knee-joint": 73.5,
+   "left-back-shoulder-joint": 20.7,
+   "left-back-knee-joint": 47.4
+  },
+  {
+   "left-front-shoulder-joint": -24.0,
+   "left-front-knee-joint": -45.3,
+   "right-front-shoulder-joint": -9.6,
+   "right-front-knee-joint": -45.9,
+   "right-back-shoulder-joint": 22.9,
+   "right-back-knee-joint": 71.6,
+   "left-back-shoulder-joint": 21.5,
+   "left-back-knee-joint": 47.1
+  },
+  {
+   "left-front-shoulder-joint": -23.4,
+   "left-front-knee-joint": -45.9,
+   "right-front-shoulder-joint": -8.5,
+   "right-front-knee-joint": -45.3,
+   "right-back-shoulder-joint": 14.7,
+   "right-back-knee-joint": 61.3,
+   "left-back-shoulder-joint": 22.2,
+   "left-back-knee-joint": 46.7
+  },
+  {
+   "left-front-shoulder-joint": -22.6,
+   "left-front-knee-joint": -46.5,
+   "right-front-shoulder-joint": -7.4,
+   "right-front-knee-joint": -44.6,
+   "right-back-shoulder-joint": 7.9,
+   "right-back-knee-joint": 45.0,
+   "left-back-shoulder-joint": 23.0,
+   "left-back-knee-joint": 46.2
+  },
+  {
+   "left-front-shoulder-joint": -21.9,
+   "left-front-knee-joint": -46.9,
+   "right-front-shoulder-joint": -6.2,
+   "right-front-knee-joint": -43.9,
+   "right-back-shoulder-joint": 9.1,
+   "right-back-knee-joint": 45.6,
+   "left-back-shoulder-joint": 23.7,
+   "left-back-knee-joint": 45.7
+  },
+  {
+   "left-front-shoulder-joint": -21.1,
+   "left-front-knee-joint": -47.3,
+   "right-front-shoulder-joint": -5.0,
+   "right-front-knee-joint": -43.0,
+   "right-back-shoulder-joint": 10.2,
+   "right-back-knee-joint": 46.2,
+   "left-back-shoulder-joint": 24.4,
+   "left-back-knee-joint": 45.0
+  },
+  {
+   "left-front-shoulder-joint": -20.3,
+   "left-front-knee-joint": -47.6,
+   "right-front-shoulder-joint": -9.9,
+   "right-front-knee-joint": -56.2,
+   "right-back-shoulder-joint": 11.2,
+   "right-back-knee-joint": 46.7,
+   "left-back-shoulder-joint": 25.0,
+   "left-back-knee-joint": 44.3
+  },
+  {
+   "left-front-shoulder-joint": -19.4,
+   "left-front-knee-joint": -47.8,
+   "right-front-shoulder-joint": -17.9,
+   "right-front-knee-joint": -69.1,
+   "right-back-shoulder-joint": 12.3,
+   "right-back-knee-joint": 47.1,
+   "left-back-shoulder-joint": 25.6,
+   "left-back-knee-joint": 43.5
+  },
+  {
+   "left-front-shoulder-joint": -18.6,
+   "left-front-knee-joint": -47.9,
+   "right-front-shoulder-joint": -26.2,
+   "right-front-knee-joint": -74.2,
+   "right-back-shoulder-joint": 13.3,
+   "right-back-knee-joint": 47.4,
+   "left-back-shoulder-joint": 26.2,
+   "left-back-knee-joint": 42.6
+  },
+  {
+   "left-front-shoulder-joint": -17.7,
+   "left-front-knee-joint": -48.0,
+   "right-front-shoulder-joint": -32.0,
+   "right-front-knee-joint": -70.2,
+   "right-back-shoulder-joint": 14.3,
+   "right-back-knee-joint": 47.7,
+   "left-back-shoulder-joint": 26.7,
+   "left-back-knee-joint": 41.6
+  },
+  {
+   "left-front-shoulder-joint": -16.7,
+   "left-front-knee-joint": -48.0,
+   "right-front-shoulder-joint": -32.7,
+   "right-front-knee-joint": -58.0,
+   "right-back-shoulder-joint": 15.3,
+   "right-back-knee-joint": 47.8,
+   "left-back-shoulder-joint": 27.2,
+   "left-back-knee-joint": 40.5
+  },
+  {
+   "left-front-shoulder-joint": -15.8,
+   "left-front-knee-joint": -47.9,
+   "right-front-shoulder-joint": -27.5,
+   "right-front-knee-joint": -39.9,
+   "right-back-shoulder-joint": 16.2,
+   "right-back-knee-joint": 47.9,
+   "left-back-shoulder-joint": 27.7,
+   "left-back-knee-joint": 39.3
+  },
+  {
+   "left-front-shoulder-joint": -14.8,
+   "left-front-knee-joint": -47.8,
+   "right-front-shoulder-joint": -27.0,
+   "right-front-knee-joint": -41.0,
+   "right-back-shoulder-joint": 17.2,
+   "right-back-knee-joint": 48.0,
+   "left-back-shoulder-joint": 28.1,
+   "left-back-knee-joint": 38.0
+  },
+  {
+   "left-front-shoulder-joint": -13.8,
+   "left-front-knee-joint": -47.5,
+   "right-front-shoulder-joint": -26.5,
+   "right-front-knee-joint": -42.1,
+   "right-back-shoulder-joint": 18.1,
+   "right-back-knee-joint": 48.0,
+   "left-back-shoulder-joint": 28.4,
+   "left-back-knee-joint": 36.5
+  },
+  {
+   "left-front-shoulder-joint": -12.8,
+   "left-front-knee-joint": -47.2,
+   "right-front-shoulder-joint": -25.9,
+   "right-front-knee-joint": -43.0,
+   "right-back-shoulder-joint": 19.0,
+   "right-back-knee-joint": 47.9,
+   "left-back-shoulder-joint": 33.5,
+   "left-back-knee-joint": 51.4
+  },
+  {
+   "left-front-shoulder-joint": -11.8,
+   "left-front-knee-joint": -46.9,
+   "right-front-shoulder-joint": -25.3,
+   "right-front-knee-joint": -43.9,
+   "right-back-shoulder-joint": 19.8,
+   "right-back-knee-joint": 47.7,
+   "left-back-shoulder-joint": 34.9,
+   "left-back-knee-joint": 66.3
+  },
+  {
+   "left-front-shoulder-joint": -10.7,
+   "left-front-knee-joint": -46.4,
+   "right-front-shoulder-joint": -24.7,
+   "right-front-knee-joint": -44.7,
+   "right-back-shoulder-joint": 20.7,
+   "right-back-knee-joint": 47.4,
+   "left-back-shoulder-joint": 30.6,
+   "left-back-knee-joint": 73.5
+  },
+  {
+   "left-front-shoulder-joint": -9.6,
+   "left-front-knee-joint": -45.9,
+   "right-front-shoulder-joint": -24.0,
+   "right-front-knee-joint": -45.3,
+   "right-back-shoulder-joint": 21.5,
+   "right-back-knee-joint": 47.1,
+   "left-back-shoulder-joint": 22.9,
+   "left-back-knee-joint": 71.6
+  },
+  {
+   "left-front-shoulder-joint": -8.5,
+   "left-front-knee-joint": -45.3,
+   "right-front-shoulder-joint": -23.4,
+   "right-front-knee-joint": -45.9,
+   "right-back-shoulder-joint": 22.2,
+   "right-back-knee-joint": 46.7,
+   "left-back-shoulder-joint": 14.7,
+   "left-back-knee-joint": 61.3
+  }
+ ],
+ "checks": {
+  "frames": 32,
+  "max_abs_angle": 74.2,
+  "ground_err_mm": 0.04,
+  "past_shoulder_mm": 25.58,
+  "min_gap_mm": 62.86,
+  "problems": []
+ },
+ "test_best": {
+  "mu=0.30": {
+   "speed_cm_s": 4.88,
+   "drift_cm": 0.52,
+   "yaw_deg": 0.07,
+   "rms_tilt_deg": 1.56,
+   "max_tilt_deg": 2.4,
+   "energy_J": 0.58,
+   "slip_m": 0.28,
+   "body_contact_share": 0.0,
+   "bob_mm": 1.37,
+   "clearance_mm": 15.9,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 4.39,
+   "checks": {
+    "frames": 32,
+    "max_abs_angle": 74.2,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 25.58,
+    "min_gap_mm": 62.86,
+    "problems": [],
+    "max_jump_deg": 18.1,
+    "max_reach_mm": 143.1
+   },
+   "score": 2.86
+  },
+  "mu=0.45": {
+   "speed_cm_s": 5.0,
+   "drift_cm": 0.11,
+   "yaw_deg": -0.14,
+   "rms_tilt_deg": 1.4,
+   "max_tilt_deg": 1.93,
+   "energy_J": 0.59,
+   "slip_m": 0.23,
+   "body_contact_share": 0.0,
+   "bob_mm": 1.14,
+   "clearance_mm": 14.9,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 4.79,
+   "checks": {
+    "frames": 32,
+    "max_abs_angle": 74.2,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 25.58,
+    "min_gap_mm": 62.86,
+    "problems": [],
+    "max_jump_deg": 18.1,
+    "max_reach_mm": 143.1
+   },
+   "score": 3.24
+  },
+  "mu=0.80 (oude sim)": {
+   "speed_cm_s": 4.74,
+   "drift_cm": 0.46,
+   "yaw_deg": 2.15,
+   "rms_tilt_deg": 1.7,
+   "max_tilt_deg": 3.08,
+   "energy_J": 0.71,
+   "slip_m": 0.25,
+   "body_contact_share": 0.0,
+   "bob_mm": 1.16,
+   "clearance_mm": 13.7,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 3.55,
+   "checks": {
+    "frames": 32,
+    "max_abs_angle": 74.2,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 25.58,
+    "min_gap_mm": 62.86,
+    "problems": [],
+    "max_jump_deg": 18.1,
+    "max_reach_mm": 143.1
+   },
+   "score": 0.91
+  },
+  "ruw mu=0.45": {
+   "speed_cm_s": 4.88,
+   "drift_cm": 0.1,
+   "yaw_deg": -1.2,
+   "rms_tilt_deg": 1.45,
+   "max_tilt_deg": 2.21,
+   "energy_J": 0.6,
+   "slip_m": 0.27,
+   "body_contact_share": 0.0,
+   "bob_mm": 1.26,
+   "clearance_mm": 15.0,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 4.36,
+   "checks": {
+    "frames": 32,
+    "max_abs_angle": 74.2,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 25.58,
+    "min_gap_mm": 62.86,
+    "problems": [],
+    "max_jump_deg": 18.1,
+    "max_reach_mm": 143.1
+   },
+   "score": 2.16
+  },
+  "drempel 10 mm mu=0.45": {
+   "speed_cm_s": 3.57,
+   "drift_cm": 0.31,
+   "yaw_deg": 8.7,
+   "rms_tilt_deg": 2.75,
+   "max_tilt_deg": 6.94,
+   "energy_J": 0.81,
+   "slip_m": 0.36,
+   "body_contact_share": 0.0,
+   "bob_mm": 1.57,
+   "clearance_mm": 14.5,
+   "crossed_step": 5,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 1.79,
+   "checks": {
+    "frames": 32,
+    "max_abs_angle": 74.2,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 25.58,
+    "min_gap_mm": 62.86,
+    "problems": [],
+    "max_jump_deg": 18.1,
+    "max_reach_mm": 143.1
+   },
+   "score": -2.84
+  },
+  "drempel 20 mm mu=0.45": {
+   "speed_cm_s": 0.69,
+   "drift_cm": -0.52,
+   "yaw_deg": 5.67,
+   "rms_tilt_deg": 1.78,
+   "max_tilt_deg": 3.38,
+   "energy_J": 0.96,
+   "slip_m": 0.76,
+   "body_contact_share": 0.0,
+   "bob_mm": 0.71,
+   "clearance_mm": 14.8,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 0.26,
+   "checks": {
+    "frames": 32,
+    "max_abs_angle": 74.2,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 25.58,
+    "min_gap_mm": 62.86,
+    "problems": [],
+    "max_jump_deg": 18.1,
+    "max_reach_mm": 143.1
+   },
+   "score": -4.07
+  }
+ },
+ "test_gangK5": {
+  "mu=0.30": {
+   "speed_cm_s": 11.85,
+   "drift_cm": 1.59,
+   "yaw_deg": 0.83,
+   "rms_tilt_deg": 1.5,
+   "max_tilt_deg": 2.26,
+   "energy_J": 1.59,
+   "slip_m": 0.75,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.0,
+   "clearance_mm": 14.1,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 11.05,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 72.0,
+    "ground_err_mm": 0.05,
+    "past_shoulder_mm": 29.99,
+    "min_gap_mm": 44.03,
+    "problems": [],
+    "max_jump_deg": 27.5,
+    "max_reach_mm": 145.4
+   },
+   "score": -4.03
+  },
+  "mu=0.45": {
+   "speed_cm_s": 12.28,
+   "drift_cm": -0.2,
+   "yaw_deg": -0.83,
+   "rms_tilt_deg": 1.43,
+   "max_tilt_deg": 2.18,
+   "energy_J": 1.75,
+   "slip_m": 0.64,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.57,
+   "clearance_mm": 11.1,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 11.3,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 72.0,
+    "ground_err_mm": 0.05,
+    "past_shoulder_mm": 29.99,
+    "min_gap_mm": 44.03,
+    "problems": [],
+    "max_jump_deg": 27.5,
+    "max_reach_mm": 145.4
+   },
+   "score": -3.95
+  },
+  "mu=0.80 (oude sim)": {
+   "speed_cm_s": 11.92,
+   "drift_cm": -0.85,
+   "yaw_deg": -1.35,
+   "rms_tilt_deg": 1.98,
+   "max_tilt_deg": 3.74,
+   "energy_J": 2.12,
+   "slip_m": 0.73,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.51,
+   "clearance_mm": 9.4,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 9.91,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 72.0,
+    "ground_err_mm": 0.05,
+    "past_shoulder_mm": 29.99,
+    "min_gap_mm": 44.03,
+    "problems": [],
+    "max_jump_deg": 27.5,
+    "max_reach_mm": 145.4
+   },
+   "score": -6.27
+  },
+  "ruw mu=0.45": {
+   "speed_cm_s": 11.41,
+   "drift_cm": -1.46,
+   "yaw_deg": -0.0,
+   "rms_tilt_deg": 1.66,
+   "max_tilt_deg": 3.45,
+   "energy_J": 1.84,
+   "slip_m": 0.74,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.92,
+   "clearance_mm": 11.4,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 8.32,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 72.0,
+    "ground_err_mm": 0.05,
+    "past_shoulder_mm": 29.99,
+    "min_gap_mm": 44.03,
+    "problems": [],
+    "max_jump_deg": 27.5,
+    "max_reach_mm": 145.4
+   },
+   "score": -6.22
+  },
+  "drempel 10 mm mu=0.45": {
+   "speed_cm_s": 4.27,
+   "drift_cm": 9.25,
+   "yaw_deg": 7.52,
+   "rms_tilt_deg": 2.29,
+   "max_tilt_deg": 5.34,
+   "energy_J": 2.41,
+   "slip_m": 1.32,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.04,
+   "clearance_mm": 10.3,
+   "crossed_step": 5,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 0.26,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 72.0,
+    "ground_err_mm": 0.05,
+    "past_shoulder_mm": 29.99,
+    "min_gap_mm": 44.03,
+    "problems": [],
+    "max_jump_deg": 27.5,
+    "max_reach_mm": 145.4
+   },
+   "score": -18.26
+  },
+  "drempel 20 mm mu=0.45": {
+   "speed_cm_s": 0.48,
+   "drift_cm": -0.18,
+   "yaw_deg": 1.65,
+   "rms_tilt_deg": 3.04,
+   "max_tilt_deg": 6.24,
+   "energy_J": 2.75,
+   "slip_m": 2.0,
+   "body_contact_share": 0.0,
+   "bob_mm": 0.86,
+   "clearance_mm": 9.9,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 0.15,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 72.0,
+    "ground_err_mm": 0.05,
+    "past_shoulder_mm": 29.99,
+    "min_gap_mm": 44.03,
+    "problems": [],
+    "max_jump_deg": 27.5,
+    "max_reach_mm": 145.4
+   },
+   "score": -17.86
+  }
+ },
+ "test_gang6": {
+  "mu=0.30": {
+   "speed_cm_s": 3.14,
+   "drift_cm": 0.95,
+   "yaw_deg": 0.41,
+   "rms_tilt_deg": 2.02,
+   "max_tilt_deg": 4.11,
+   "energy_J": 0.63,
+   "slip_m": 0.42,
+   "body_contact_share": 0.0,
+   "bob_mm": 0.97,
+   "clearance_mm": 15.1,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 0.7,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 70.6,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 8.9,
+    "min_gap_mm": 86.2,
+    "problems": [],
+    "max_jump_deg": 37.4,
+    "max_reach_mm": 148.3
+   },
+   "score": -42.17
+  },
+  "mu=0.45": {
+   "speed_cm_s": 3.49,
+   "drift_cm": 0.29,
+   "yaw_deg": 1.19,
+   "rms_tilt_deg": 2.14,
+   "max_tilt_deg": 4.84,
+   "energy_J": 0.73,
+   "slip_m": 0.36,
+   "body_contact_share": 0.0,
+   "bob_mm": 0.83,
+   "clearance_mm": 13.6,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 2.64,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 70.6,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 8.9,
+    "min_gap_mm": 86.2,
+    "problems": [],
+    "max_jump_deg": 37.4,
+    "max_reach_mm": 148.3
+   },
+   "score": -41.62
+  },
+  "mu=0.80 (oude sim)": {
+   "speed_cm_s": 3.52,
+   "drift_cm": -0.54,
+   "yaw_deg": -0.56,
+   "rms_tilt_deg": 3.47,
+   "max_tilt_deg": 7.83,
+   "energy_J": 0.97,
+   "slip_m": 0.39,
+   "body_contact_share": 0.0,
+   "bob_mm": 1.05,
+   "clearance_mm": 12.7,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 3.09,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 70.6,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 8.9,
+    "min_gap_mm": 86.2,
+    "problems": [],
+    "max_jump_deg": 37.4,
+    "max_reach_mm": 148.3
+   },
+   "score": -43.45
+  },
+  "ruw mu=0.45": {
+   "speed_cm_s": 3.41,
+   "drift_cm": -0.56,
+   "yaw_deg": -3.84,
+   "rms_tilt_deg": 2.75,
+   "max_tilt_deg": 6.3,
+   "energy_J": 0.82,
+   "slip_m": 0.44,
+   "body_contact_share": 0.0,
+   "bob_mm": 0.98,
+   "clearance_mm": 13.4,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 2.73,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 70.6,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 8.9,
+    "min_gap_mm": 86.2,
+    "problems": [],
+    "max_jump_deg": 37.4,
+    "max_reach_mm": 148.3
+   },
+   "score": -43.12
+  },
+  "drempel 10 mm mu=0.45": {
+   "speed_cm_s": 2.93,
+   "drift_cm": 0.12,
+   "yaw_deg": 1.83,
+   "rms_tilt_deg": 3.02,
+   "max_tilt_deg": 7.37,
+   "energy_J": 0.92,
+   "slip_m": 0.45,
+   "body_contact_share": 0.0,
+   "bob_mm": 1.66,
+   "clearance_mm": 14.6,
+   "crossed_step": 2,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 1.83,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 70.6,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 8.9,
+    "min_gap_mm": 86.2,
+    "problems": [],
+    "max_jump_deg": 37.4,
+    "max_reach_mm": 148.3
+   },
+   "score": -46.41
+  },
+  "drempel 20 mm mu=0.45": {
+   "speed_cm_s": 0.46,
+   "drift_cm": -0.29,
+   "yaw_deg": -2.27,
+   "rms_tilt_deg": 3.25,
+   "max_tilt_deg": 6.43,
+   "energy_J": 1.02,
+   "slip_m": 0.76,
+   "body_contact_share": 0.0,
+   "bob_mm": 0.5,
+   "clearance_mm": 13.4,
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 0.27,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 70.6,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 8.9,
+    "min_gap_mm": 86.2,
+    "problems": [],
+    "max_jump_deg": 37.4,
+    "max_reach_mm": 148.3
+   },
+   "score": -46.9
+  }
+ },
+ "model": {
+  "servo": {
+   "torque": 0.29,
+   "speed": 350.0
+  },
+  "est": {
+   "upper_leg_lateral_m": 0.008,
+   "lower_leg_lateral_m": 0.021,
+   "foot_radius_m": 0.005,
+   "note": "lateral leg offsets and foot radius are estimates; friction values are guesses bracketing \"much less grip than sim\""
+  }
+ },
+ "smooth": {
+  "penalty": 0.0,
+  "max_jump_deg": 18.1,
+  "max_reach_mm": 143.1
+ },
+ "reward": {
+  "v_cap_cm_s": 8.0,
+  "w_tilt": 0.5,
+  "w_bob": 0.4,
+  "max_jump_deg": 25.0,
+  "max_reach_mm": 145.0
+ }
+}

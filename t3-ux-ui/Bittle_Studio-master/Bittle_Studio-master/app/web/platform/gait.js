@@ -326,6 +326,7 @@ export const GANG_SPECS = [
     summary: 'krabhouding met grote schouderzwaai (~31°), realistische 25 fps, lage slip op rubber (μ 1,0) en koersvast bij 1 gladde poot (yaw 7,4°)' },
   { key: 'gangK5', name: 'Gang K5 (krachtschouder golf, 3+ voeten)', frames: 16, order: GANG_GOLF, duty: .75, H: 135, xcF: 12, xcR: -12, stride: 84, lift: 12, kFront: -1, kRear: 1, cycleSeconds: .78, fps: 20.51,
     summary: 'krabhouding in golfvolgorde (altijd ≥3 voeten aan de grond), grootste schouderzwaai (34°), laagste kanteling (1,3°), rustige 20,5 fps' },
+<<<<<<< Updated upstream
   // Gang K2_2 (2026-12-07): K2 met hogere zwaai van de voorpoten (14 i.p.v. 11 mm; op de robot haalt vooral rechtsvoor de grond nauwelijks los). Lichaam 134 -> 136 mm,
   // voetbaan voor 15 -> 16, pas 90 -> 82 mm om de voorknie binnen -75 te houden (min -73,2). Achterpoten en tempo (0,485 s, 33 fps) zoals K2. Nog niet op de robot getest.
   { key: 'gangK2_2', name: 'Gang K2_2 (K2, voorvoeten hoger)', frames: 16, order: { LV: 0, RA: .98, RV: .5, LA: .48 }, duty: .64, H: 136, xcF: 16, xcR: -23, stride: 82, lift: 14, liftR: 11, kFront: -1, kRear: 1, cycleSeconds: .485, fps: 32.99,
@@ -355,6 +356,12 @@ export const GANG_SPECS = [
     summary: 'krab: laag (126 mm), voorvoeten ver vooruit (60 mm voor de schouder), knieën naar binnen, voorvoet 16 mm en achtervoet 32 mm omhoog; korte pas door de -75° kniegrens' },
   { key: 'gangX2b', name: 'Gang X2b (krab grote pas)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .65, H: 132, xcF: 35, xcR: -40, stride: 68, lift: 14, liftR: 32, kFront: -1, kRear: 1, cycleSeconds: .8, fps: 20,
     summary: 'krab: lager (132 mm), voeten vooruit, grote pas (68 mm) met schouders, knieën naar binnen, voorvoet 14 mm en achtervoet 32 mm omhoog' },
+=======
+  { key: 'gang_AT_AT', name: 'gang_AT_AT', frames: 32, order: GANG_GOLF, duty: .82, H: 129, xcF: 10, xcR: -30, stride: 61, lift: 30, kFront: 1, kRear: 1, cycleSeconds: 1.5, fps: 21.33,
+    summary: 'AT-AT-stap: traag, één poot tegelijk (achter dan voor, zelfde kant), vlak lichaam, voeten 30 mm op, voorknieën naar voor; sim ~4,5 cm/s, 8/10 over 10 mm, 2/10 over 20 mm' },
+  { key: 'gang_AT_AT_krab', name: 'gang_AT_AT (krab)', frames: 32, order: GANG_GOLF, duty: .82, H: 138, xcF: 3, xcR: -9, stride: 58, lift: 16, kFront: -1, kRear: 1, cycleSeconds: 1.375, fps: 23.27,
+    summary: 'AT-AT-stap in de bekende krabhouding (voorknie naar binnen): lagere stap (16 mm), vloeiendst (max. 18° per frame); sim ~4,9 cm/s, 5/10 over 10 mm' },
+>>>>>>> Stashed changes
 ];
 
 /** Bouwt een ingebouwde gang (conv 'robot', zonder klemmen: elke hoek valt binnen GANG_BOUNDS, anders een fout). */
@@ -805,8 +812,9 @@ export function initGait(root, { twin, robot, getModel, showPose }) {
     if (variants.length >= 20) return toast('Hoogstens 20 varianten.', true);
     let made;
     try { made = builtinGaitVariant(spec); } catch (error) { return toast(error.message, true); }
+    settings.frames = spec.frames;   // eerst zetten: addVariant tekent grafieken en sprongwaarschuwing met settings.frames
     addVariant(made);
-    settings.frames = spec.frames; renderSettings();
+    renderSettings();
     info.textContent = `${made._note} Voor vloeiend en snel: Upload als skill (K) en Speel af (T).`;
     toast(`Variant "${made.name}" toegevoegd (${spec.frames} frames).`);
   }

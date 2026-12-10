@@ -308,7 +308,7 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
     steps = int((settle_s + walk_s) * HZ)
     energy, slip, nonfoot, fell, tilt2, maxtilt = 0., 0., 0, False, 0., 0.
     start = None
-    trace, heights = [], {}
+    trace, heights, zs = [], {}, []
     for st in range(steps):
         t = st / HZ
         idx = 0 if t < settle_s else int((t - settle_s) * fps) % n
@@ -329,6 +329,7 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
             fell = True
             break
         tilt2 += roll * roll + pitch * pitch
+        zs.append(pos[2])
         maxtilt = max(maxtilt, abs(roll), abs(pitch))
         js = p.getJointStates(rob, range(8), physicsClientId=c)
         energy += sum(abs(j[1] * j[3]) for j in js) * 4 / HZ
@@ -355,6 +356,8 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
            'energy_J': energy, 'slip_m': slip, 'body_contact_share': nonfoot / samples, 'walked_s': t_walk,
            # foot clearance: per foot the 90th percentile of the swing-foot tip height (mm), averaged over the four feet
            'clearance_mm': float(np.mean([1000 * np.percentile(v, 90) for v in heights.values()])) if heights else 0.,
+           # body bob: std of the body height while walking (mm); added 2026-12-07 for gang_AT_AT (a level, steady body)
+           'bob_mm': float(1000 * np.std(zs)) if len(zs) > 1 else 0.,
            'crossed_step': bool(dr.get('step_mm')) and not fell and pos[0] > .13 + .01 + SHOULDER_X + .03}
     if record:
         res['trace'] = trace
@@ -371,6 +374,42 @@ def reward(m):
     lift = W_LIFT * min(max(m.get('clearance_mm', 0.) - LIFT_FREE_MM, 0.), LIFT_CAP_MM - LIFT_FREE_MM)
     return (m['speed_cm_s'] + lift + (W_STEP if m.get('crossed_step') else 0.) - .5 * abs(m['drift_cm']) / 6 - .15 * abs(m['yaw_deg']) - .25 * m['rms_tilt_deg']
             - 2. * m['slip_m'] / 6 * 100 / 10 - .3 * m['energy_J'] - 20 * m['body_contact_share'] - (60 if m['fell'] else 0))
+
+
+# ---------------------------------------------------------------- gang_AT_AT (2026-12-07)
+# Style target, our own reading of how the AT-AT walker moves in the Star Wars films (a design inspiration, no technical source):
+# a slow, deliberate four-beat walk, one leg in the air at a time (hind leg, then the front leg of the same side), the body
+# high and level, the feet lifted clearly and set down again. Translated to the gait family:
+#   order = lateral sequence LA -> LV -> RA -> RV (= GANG_GOLF), duty >= 0.75 (always 3 feet down), high H, high lift, long cycle.
+ATAT_ORDER = {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}
+ATAT_FRAMES = 32     # slow + smooth: 32 frames; cycle >= 1.1 s keeps fps <= 29 (the Gang-maker fps field goes to 30)
+SPACE_ATAT = {'H': (128, 142), 'xcF': (-10, 30), 'xcR': (-30, 10), 'stride': (30, 70), 'lift': (12, 30), 'duty': (.75, .85),
+              'cycle': (1.1, 2.4)}
+# Smoothness (added after the first run, 2026-12-07): that winner planted the front foot at 149.9 of 150 mm reach, a near
+# singular pose where the knee jumped 58 deg between two frames. Now penalised: max joint jump between frames above
+# ATAT_MAX_JUMP (= the Gang-maker warning threshold) and foot reach above ATAT_MAX_REACH_MM.
+ATAT_MAX_JUMP, ATAT_MAX_REACH_MM, W_ATAT_JUMP, W_ATAT_REACH = 25., 145., 2., 5.
+# feasible start points (no clamp, frame_checks clean, jump <= 25, reach <= 145). With the 'krab' front knee (kFront -1) a high
+# lift pushes the front knee past its -75 deg limit; with front knees forward (kFront +1) lift up to 30 mm is possible.
+ATAT_START = {-1: {'H': 140, 'xcF': 0, 'xcR': 0, 'stride': 56, 'lift': 16, 'duty': .8, 'cycle': 1.6},
+              1: {'H': 132, 'xcF': 0, 'xcR': -10, 'stride': 56, 'lift': 26, 'duty': .8, 'cycle': 1.6}}
+
+
+def atat_smooth_penalty(spec, frames):
+    """Penalty for big joint jumps between consecutive frames (cyclic) and for a foot near full leg extension."""
+    n = len(frames)
+    jump = max(abs(frames[(i + 1) % n][j] - frames[i][j]) for i in range(n) for j in frames[i])
+    h = spec['stride'] / 2
+    reach = max(math.hypot(xc + d, spec['H']) for xc in (spec['xcF'], spec['xcR']) for d in (-h, h))
+    return W_ATAT_JUMP * max(0., jump - ATAT_MAX_JUMP) + W_ATAT_REACH * max(0., reach - ATAT_MAX_REACH_MM), round(jump, 1), round(reach, 1)
+ATAT_V_CAP = 8.       # cm/s: an AT-AT is slow on purpose; speed above this earns nothing, so style is not traded for speed
+W_ATAT_TILT, W_ATAT_BOB = .5, .4   # extra penalty per degree rms tilt and per mm body bob (on top of reward())
+
+
+def reward_atat(m):
+    """reward() with the speed term capped at ATAT_V_CAP and extra penalties for tilt and body bob (a level, steady body)."""
+    over = max(0., m['speed_cm_s'] - ATAT_V_CAP)
+    return reward(m) - over - W_ATAT_TILT * m['rms_tilt_deg'] - W_ATAT_BOB * m.get('bob_mm', 0.)
 
 
 # ---------------------------------------------------------------- specs
@@ -411,6 +450,7 @@ SPECS = {
                'H': 137, 'xcF': 14, 'xcR': -19, 'stride': 78, 'lift': 14, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .64, 'fps': 25.0},
     'gangK5': {**GANG3, 'name': 'Gang K5 (krachtschouder golf, 3+ voeten)', 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .75,
                'H': 135, 'xcF': 12, 'xcR': -12, 'stride': 84, 'lift': 12, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .78, 'fps': 20.51},
+<<<<<<< Updated upstream
     # Gang X1 (extreem, 2026-12-07): laag, grote pas, hoge zwaai, voorknieen naar voor; = gait.js
     'gangX1': {**GANG3, 'name': 'Gang X1 (extreem laag, hoog tillen)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .65,
                'H': 116, 'xcF': 32, 'xcR': -40, 'stride': 108, 'lift': 34, 'kFront': 1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
@@ -419,6 +459,14 @@ SPECS = {
                 'H': 126, 'xcF': 60, 'xcR': -45, 'stride': 40, 'lift': 16, 'liftR': 32, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
     'gangX2b': {**GANG3, 'name': 'Gang X2b (krab grote pas)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .65,
                 'H': 132, 'xcF': 35, 'xcR': -40, 'stride': 68, 'lift': 14, 'liftR': 32, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
+=======
+    # gang_AT_AT (2026-12-07, run 2 with the smoothness penalty): 'optimise-atat 16 out.json 1 7' (front knees forward)
+    # and 'optimise-atat 16 out.json -1 7' (krab); = gait.js GANG_SPECS
+    'gang_AT_AT': {**GANG3, 'name': 'gang_AT_AT', 'frames': 32, 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .82,
+                   'H': 129, 'xcF': 10, 'xcR': -30, 'stride': 61, 'lift': 30, 'kFront': 1, 'kRear': 1, 'cycleSeconds': 1.5, 'fps': 21.33},
+    'gang_AT_AT_krab': {**GANG3, 'name': 'gang_AT_AT (krab)', 'frames': 32, 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .82,
+                        'H': 138, 'xcF': 3, 'xcR': -9, 'stride': 58, 'lift': 16, 'kFront': -1, 'kRear': 1, 'cycleSeconds': 1.375, 'fps': 23.27},
+>>>>>>> Stashed changes
 }
 # search space: name -> (low, high); fps follows from frames / cycle
 KFRONT = -1   # knee bend of the front legs: -1 = lower leg inward (Gang 3 'krab'), +1 = forward (Gang 4); 'optimise ... +1' switches
@@ -436,17 +484,29 @@ def spec_from(x, frames=16):
             'cycleSeconds': round(cyc, 3), 'fps': round(frames / cyc, 2)}
 
 
-def evaluate(sim, spec, drs, walk_s=6.):
+def spec_from_atat(x, frames=ATAT_FRAMES):
+    v = {k: float(np.clip(x[i], *SPACE_ATAT[k])) for i, k in enumerate(SPACE_ATAT)}
+    cyc = round(v['cycle'] * frames / 2) / (frames / 2)       # fps an integer multiple of 0.5 frame/s
+    return {'name': 'gang_AT_AT', 'frames': frames, 'order': dict(ATAT_ORDER), 'duty': round(v['duty'], 2), 'H': round(v['H']),
+            'xcF': round(v['xcF']), 'xcR': round(v['xcR']), 'stride': round(v['stride']), 'lift': round(v['lift']),
+            'kFront': KFRONT, 'kRear': 1, 'cycleSeconds': round(cyc, 3), 'fps': round(frames / cyc, 2)}
+
+
+def evaluate(sim, spec, drs, walk_s=6., rew=None):
+    rew = rew or reward
     try:
         frames = gait_frames(spec)
     except ValueError as e:
         return -200., {'error': str(e)}
     chk = frame_checks(spec, frames)
     pen = 50. * len(chk['problems'])
-    ms = [episode(sim, frames, spec['fps'], d, walk_s) for d in drs]
-    rs = [reward(m) for m in ms]
+    if rew is reward_atat:
+        sp, chk['max_jump_deg'], chk['max_reach_mm'] = atat_smooth_penalty(spec, frames)
+        pen += sp
+    ms =[episode(sim, frames, spec['fps'], d, walk_s) for d in drs]
+    rs = [rew(m) for m in ms]
     score = float(np.mean(rs) - .5 * np.std(rs)) - pen      # risk-averse: mean minus half a std over the randomised worlds
-    agg = {k: round(float(np.mean([m[k] for m in ms])), 2) for k in ('speed_cm_s', 'drift_cm', 'yaw_deg', 'rms_tilt_deg', 'max_tilt_deg', 'energy_J', 'slip_m', 'body_contact_share')}
+    agg = {k: round(float(np.mean([m[k] for m in ms])), 2) for k in ('speed_cm_s', 'drift_cm', 'yaw_deg', 'rms_tilt_deg', 'max_tilt_deg', 'energy_J', 'slip_m', 'body_contact_share', 'bob_mm')}
     agg['clearance_mm'] = round(float(np.mean([m['clearance_mm'] for m in ms])), 1)
     agg['crossed_step'] = int(sum(m['crossed_step'] for m in ms))
     agg['falls'] = int(sum(m['fell'] for m in ms))
@@ -466,20 +526,27 @@ def test_set(seed=1234, n=10):
             'drempel 20 mm mu=0.45': [random_dr(rng, (.45, .45), step=(20, 20)) for _ in range(n)]}
 
 
-def full_eval(sim, spec):
+def full_eval(sim, spec, rew=None):
     out = {}
     for k, drs in test_set().items():
-        s, agg = evaluate(sim, spec, drs)
+        s, agg = evaluate(sim, spec, drs, rew=rew)
         agg['score'] = round(s, 2)
         out[k] = agg
     return out
 
 
-def optimise(sim, gens=30, lam=12, seed=7):
-    """Separable CMA-ES-style (mu/mu_w, lambda) search in normalised space, common random worlds per generation."""
+def optimise(sim, gens=30, lam=12, seed=7, mode='diag'):
+    """Separable CMA-ES-style (mu/mu_w, lambda) search in normalised space, common random worlds per generation.
+    mode 'diag': the original Gang 7 search from Gang 3; mode 'atat': gang_AT_AT (SPACE_ATAT, reward_atat, lateral sequence)."""
     rng = np.random.default_rng(seed)
-    lo, hi = np.array([v[0] for v in SPACE.values()]), np.array([v[1] for v in SPACE.values()])
-    x0 = np.array([GANG3['H'], GANG3['xcF'], GANG3['xcR'], GANG3['stride'], GANG3['lift'], GANG3['duty'], 1., 0.])
+    if mode == 'atat':
+        space, make, rew = SPACE_ATAT, spec_from_atat, reward_atat
+        x0 = np.array([ATAT_START[KFRONT][k] for k in SPACE_ATAT])
+    else:
+        space, make, rew = SPACE, spec_from, reward
+        x0 = np.array([GANG3['H'], GANG3['xcF'], GANG3['xcR'], GANG3['stride'], GANG3['lift'], GANG3['duty'], 1., 0.])
+    lo, hi = np.array([v[0] for v in space.values()]), np.array([v[1] for v in space.values()])
+    ref = make(x0) if mode == 'atat' else GANG3
     m = (x0 - lo) / (hi - lo)
     sig, diag = .2, np.ones(len(m))
     mu = lam // 2
@@ -493,8 +560,8 @@ def optimise(sim, gens=30, lam=12, seed=7):
         xs = np.clip(m + sig * np.sqrt(diag) * z, 0, 1)
         scored = []
         for x in xs:
-            spec = spec_from(lo + x * (hi - lo))
-            s, agg = evaluate(sim, spec, drs)
+            spec = make(lo + x * (hi - lo))
+            s, agg = evaluate(sim, spec, drs, rew=rew)
             scored.append((s, x, spec, agg))
         scored.sort(key=lambda r: -r[0])
         elite = np.array([r[1] for r in scored[:mu]])
@@ -510,19 +577,19 @@ def optimise(sim, gens=30, lam=12, seed=7):
         hist.append({'gen': g, 'best': round(scored[0][0], 2), 'elite_mean': float(np.mean([r[0] for r in scored[:mu]])), 'sigma': round(sig, 3),
                      'spec': scored[0][2]})
         print(f"gen {g:2d} best {scored[0][0]:7.2f} elite {hist[-1]['elite_mean']:7.2f} sigma {sig:.3f} "
-              f"v={scored[0][3].get('speed_cm_s')} falls={scored[0][3].get('falls')} {json.dumps({k: scored[0][2][k] for k in ('H', 'xcF', 'xcR', 'stride', 'lift', 'duty', 'cycleSeconds')})} lag={scored[0][2]['order']['RA']}",
+              f"v={scored[0][3].get('speed_cm_s')} falls={scored[0][3].get('falls')} bob={scored[0][3].get('bob_mm')} "
+              f"{json.dumps({k: scored[0][2][k] for k in ('H', 'xcF', 'xcR', 'stride', 'lift', 'duty', 'cycleSeconds')})} lag={scored[0][2]['order']['RA']}",
               flush=True)
     # re-rank the best of the last generations' winners plus the final mean on fresh worlds (avoid lucky draws)
-    cands = [h['spec'] for h in hist[-8:]] + [spec_from(lo + m * (hi - lo)), GANG3]
-    val = [random_dr(np.random.default_rng(999), ) for _ in range(1)]
+    cands = [h['spec'] for h in hist[-8:]] + [make(lo + m * (hi - lo)), ref]
     rng2 = np.random.default_rng(4321)
     val = [random_dr(rng2) for _ in range(16)]
-    ranked = sorted(((evaluate(sim, c, val)[0], c) for c in cands), key=lambda r: -r[0])
+    ranked = sorted(((evaluate(sim, c, val, rew=rew)[0], c) for c in cands), key=lambda r: -r[0])
     return ranked, hist
 
 
 def main():
-    global USE_REALISM, USE_REFLEX
+    global USE_REALISM, USE_REFLEX, KFRONT
     a = sys.argv[1:] or ['check']
     if '--legacy' in a:     # old almost-ideal servo model (reproduces Gang 7/7b)
         USE_REALISM = False
@@ -552,7 +619,6 @@ def main():
         spec = json.loads(Path(a[1]).read_text(encoding='utf-8'))['best']
         print(json.dumps(full_eval(sim, spec), indent=1))
     elif a[0] == 'optimise':
-        global KFRONT
         gens = int(a[1]) if len(a) > 1 else 30
         out = Path(a[2]) if len(a) > 2 else Path('gait_lab_out.json')
         KFRONT = int(a[3]) if len(a) > 3 else -1
@@ -561,6 +627,22 @@ def main():
         doc = {'best': best, 'validation_score': round(ranked[0][0], 2), 'ranked': [(round(s, 2), c) for s, c in ranked],
                'history': hist, 'frames': gait_frames(best), 'checks': frame_checks(best, gait_frames(best)),
                'test_best': full_eval(sim, best), 'test_gang3': full_eval(sim, GANG3), 'model': {'servo': SERVO, 'est': EST}}
+        out.write_text(json.dumps(doc, indent=1), encoding='utf-8')
+        print('BEST', json.dumps(best))
+    elif a[0] == 'optimise-atat':     # gang_AT_AT: optimise-atat [gens] [out.json] [kFront -1|1] [seed]
+        gens = int(a[1]) if len(a) > 1 else 24
+        out = Path(a[2]) if len(a) > 2 else Path('gait_lab_atat.json')
+        KFRONT = int(a[3]) if len(a) > 3 else -1
+        seed = int(a[4]) if len(a) > 4 else 7
+        ranked, hist = optimise(sim, gens, seed=seed, mode='atat')
+        best = ranked[0][1]
+        doc = {'best': best, 'validation_score': round(ranked[0][0], 2), 'ranked': [(round(s, 2), c) for s, c in ranked],
+               'history': hist, 'frames': gait_frames(best), 'checks': frame_checks(best, gait_frames(best)),
+               'test_best': full_eval(sim, best, reward_atat), 'test_gangK5': full_eval(sim, SPECS['gangK5'], reward_atat),
+               'test_gang6': full_eval(sim, SPECS['gang6'], reward_atat), 'model': {'servo': SERVO, 'est': EST},
+               'smooth': dict(zip(('penalty', 'max_jump_deg', 'max_reach_mm'), atat_smooth_penalty(best, gait_frames(best)))),
+               'reward': {'v_cap_cm_s': ATAT_V_CAP, 'w_tilt': W_ATAT_TILT, 'w_bob': W_ATAT_BOB,
+                          'max_jump_deg': ATAT_MAX_JUMP, 'max_reach_mm': ATAT_MAX_REACH_MM}}
         out.write_text(json.dumps(doc, indent=1), encoding='utf-8')
         print('BEST', json.dumps(best))
 

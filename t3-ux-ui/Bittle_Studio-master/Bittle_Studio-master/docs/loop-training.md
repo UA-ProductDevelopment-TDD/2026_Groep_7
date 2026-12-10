@@ -159,3 +159,46 @@ Toegevoegd aan `app/web/platform/gait.js` (`GANG_SPECS`) en `dev-tools/gait_lab.
 - `gyro_reflex.h`: de roll-correctie draait beide schouders aan één kant dezelfde kant op. Met alleen schouders in het voor-achtervlak verandert dat de hoogte van die kant nauwelijks; voor roll zijn wellicht knie + schouder samen nodig. Of de reflex vóór of na de links/rechts-spiegeling van de firmware zit, bepaalt het teken: [ONBEKEND], eerst nagaan in de broncode.
 
 **Gyro-reflex:** test alle vijf eerst met de standaard BiBoard-gyro aan (commando `g` in de Gang-maker) + `K`/`T`. Een kant-en-klaar C++ voorstel voor een eigen PD + adaptieve gyro-reflex om te flashen staat klaar in `t1-elektronica/prototype/gyro-reflex/` (`gyro_reflex.h` + `README.md`). Nog niet getest op de echte robot.
+
+## 8. gang_AT_AT: de AT-AT-stap (simulatie, 2026-12-07)
+
+**Idee.** Een gang naar het voorbeeld van de AT-AT-loper uit Star Wars. Dit is onze eigen lezing van hoe die in de films beweegt, geen technische bron: traag en bewust, één poot tegelijk in de lucht (eerst de achterpoot, dan de voorpoot aan dezelfde kant), het lichaam hoog en vlak, de voeten duidelijk opgetild en weer neergezet. Vertaald naar de gangfamilie:
+
+| AT-AT-kenmerk | In de gang |
+|---|---|
+| één poot tegelijk | volgorde LA → LV → RA → RV (`GANG_GOLF`), steunfractie ≥ 0,75: altijd ≥ 3 voeten op de grond |
+| traag | cyclus 1,1-2,4 s; snelheid boven 8 cm/s levert geen beloning op |
+| vlak, rustig lichaam | extra straf op kanteling en op op-en-neer deinen (`bob_mm`, nieuwe meting in `episode`) |
+| voeten hoog | zwaaihoogte tot 30 mm, beloning voor voethoogte en voor over een drempel stappen (bestond al) |
+| vloeiend | max. 25° per gewricht tussen twee frames (= drempel van de Gang-maker) en voet nooit verder dan 145 mm van de schouder (max. 150) |
+
+**Trainen:** `.venv\Scripts\python.exe dev-tools\gait_lab.py optimise-atat 16 <uit.json> <kFront> 7` (kFront `1` = voorknieën naar voor, `-1` = krabhouding). 16 generaties × 12 kandidaten × 6 werelden, ca. 1 uur. Code: `SPACE_ATAT`, `ATAT_START`, `reward_atat`, `atat_smooth_penalty`, `spec_from_atat` in `gait_lab.py`. Uitvoer van de runs: `t3-ux-ui/lokaal/gang_AT_AT_v2_*.json`.
+
+**Eerste run (zonder vloeiendheidseis) afgekeurd:** de winnaar zette de voorvoet neer op 149,9 van 150 mm bereik (poot bijna gestrekt, singulier punt), waardoor de voorknie 58° in één frame sprong. Daarom de eis op sprong en bereik, en 32 frames per cyclus.
+
+**Resultaat (run 2, testset 10 werelden per rij, `USE_REALISM=True`):**
+
+| | **gang_AT_AT** (voorknieën naar voor) | gang_AT_AT (krab) | Gang K5 (ref., golf) |
+|---|---|---|---|
+| H / pas / zwaai | 129 / 61 / 30 mm | 138 / 58 / 16 mm | 135 / 84 / 12 mm |
+| voetbaan voor / achter | +10 / −30 mm | +3 / −9 mm | +12 / −12 mm |
+| steun, cyclus, fps | 82 %, 1,5 s, 21,3 (32 frames) | 82 %, 1,375 s, 23,3 (32 frames) | 75 %, 0,78 s, 20,5 |
+| max. sprong per frame | 24,9° | 18,1° | 27,5° |
+| snelheid μ 0,30 / 0,45 / 0,80 | 4,5 / 4,6 / 4,4 cm/s | 4,9 / 5,0 / 4,7 | 11,9 / 12,3 / 11,9 |
+| rms-kanteling μ 0,30 | 1,9° | 1,6° | 1,5° |
+| deinen (`bob_mm`) μ 0,45 | 1,1 mm | 1,1 mm | 2,6 mm |
+| voethoogte (90e pct.) | 25 mm | 15 mm | 14 mm |
+| over 10 mm drempel | 8/10 | 5/10 | 5/10 |
+| over 20 mm drempel | **2/10** (eerste gang die dit haalt) | 0/10 | 0/10 |
+| gevallen | 0 van 60 | 0 van 60 | 0 van 60 |
+
+Beide slagen voor `frame_checks` (geen klem, steunvoeten op de grondlijn) en de Gang-maker geeft geen sprongwaarschuwing. De frames in de browser (`builtinGaitVariant`) zijn gelijk aan die van Python (controlesom over alle 32 frames).
+
+**Eerlijk:**
+- Kinematische bovengrens pas/cyclus: gang_AT_AT 4,1 cm/s, krab 4,2 cm/s. De sim-snelheden liggen daar iets boven (zelfde sim-artefact als bij de K-gangen, zie § 7): vergelijk de gangen onderling, niet in cm/s met de robot.
+- De voorknie van gang_AT_AT gaat tot 102° (grens 120°): een andere houding dan Gang 3 (voorknie naar binnen). Of de voorpoten met de echte bovenpoten en kap zo vrij bewegen: [ONBEKEND], eerst op een standaard bekijken.
+- Of de AT-AT-stap op de echte robot even stabiel is, is [ONBEKEND]: de sim is nog niet geijkt (§ 6).
+
+**Testen op de robot (door een mens, volgens `_config/veiligheid-robot.md`):** Gang-maker → knop **gang_AT_AT** → eerst ▶ Op 3D-robot. Daarna robot op een standaard: Upload als skill (K) → Speel skill af (T); kijk of de voorknie nergens tegen stoot. Dan op de vloer, 3 × 1 m met meetlat en video, met **gang_AT_AT (krab)** en Gang 3 als vergelijking. Resultaat in `LOGBOEK.md`.
+
+**Gang-maker-fout hersteld (zelfde dag):** bij een ingebouwde gang met een ander aantal frames dan 16 rekende de sprongwaarschuwing met het oude aantal frames (`addBuiltin` zette `settings.frames` pas na het tekenen). Nu eerst gezet.
