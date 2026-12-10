@@ -202,3 +202,76 @@ Beide slagen voor `frame_checks` (geen klem, steunvoeten op de grondlijn) en de 
 **Testen op de robot (door een mens, volgens `_config/veiligheid-robot.md`):** Gang-maker → knop **gang_AT_AT** → eerst ▶ Op 3D-robot. Daarna robot op een standaard: Upload als skill (K) → Speel skill af (T); kijk of de voorknie nergens tegen stoot. Dan op de vloer, 3 × 1 m met meetlat en video, met **gang_AT_AT (krab)** en Gang 3 als vergelijking. Resultaat in `LOGBOEK.md`.
 
 **Gang-maker-fout hersteld (zelfde dag):** bij een ingebouwde gang met een ander aantal frames dan 16 rekende de sprongwaarschuwing met het oude aantal frames (`addBuiltin` zette `settings.frames` pas na het tekenen). Nu eerst gezet.
+
+## 9. Gang 3e: Gang 1e met hogere achterzwaai (simulatie, 2026-12-10)
+
+**Vraag van het team.** Gang 1e (verlengde nek) loopt op de robot het best tot nu toe, maar de achterpoot maakt bijna permanent contact met de grond. Gevraagd: grotere passen en vooral de poten verticaal hoger optillen.
+
+**In de sim bevestigd.** Nieuwe metingen per poot in `episode` (`contact_share`, `clearance_per_foot_mm`, volgorde LV, RV, RA, LA). Gang 1e (8 werelden, verlengde nek): achtervoeten 64-66 % van de tijd op de grond bij een steunfractie van 51 %, en maar 11-12 mm hoog in de zwaai (voorvoeten 23-28 mm).
+
+**Training:** `.venv\Scripts\python.exe dev-tools\gang1e_train.py 20 <uit.json> --3e --seed=<n>`. Zoals 1e `--strikt` (steun ≥ 0,5, neus niet omhoog) plus:
+- eigen zwaaihoogte achter `liftR` (18-40 mm), pas 55-90 mm;
+- straf als een achtervoet langer op de grond staat dan steun + 5 % (40 per 100 %) of lager zwaait dan 22 mm (0,5 per mm);
+- straf op sprongen boven 30° per gewricht tussen twee frames.
+
+`--3e-voor` legt dezelfde sleepstraf ook vooraan (voorvoet ≥ 15 mm); `--start=<uit.json>` zoekt verder vanaf een vorige run. Uitvoer: `t3-ux-ui/lokaal/gang3e_*.json`.
+
+**Resultaat (vaste testset, verlengde nek, 10 werelden per rij; contact en voethoogte = gemiddelde voor / achter):**
+
+| | Gang 1e | **Gang 3e** (seed 11) | Gang 3e grote pas (seed 23) |
+|---|---|---|---|
+| pas / zwaai voor / zwaai achter | 51 / 15 / 15 mm | 55 / 16 / 21 mm | **71** / 12 / **33** mm |
+| H, HF / steun / cyclus | 140, 135 / 51 % / 0,625 s | 140, 140 / 65 % / 0,75 s | 133, 133 / 63 % / 1,125 s |
+| contact voor / achter (μ 0,45) | 0,54 / 0,59 | 0,59 / 0,54 | 0,72 / 0,51 |
+| voethoogte voor / achter (μ 0,45) | 23 / 11 mm | 20 / 17 mm | 9 / 35 mm |
+| snelheid μ 0,30 / 0,45 | 13,0 / 13,2 cm/s | 9,9 / 10,2 | 6,5 / 7,3 |
+| rms-kanteling μ 0,30 | 4,2° | 3,0° | 2,9° |
+| drempel 10 / 20 mm | 5 / 1 van 10 | 7 / 1 van 10 (1 val in elk) | 7 / 0 van 10 |
+| max. sprong per frame | 19,6° | 21,9° | 29,1° (Gang-maker waarschuwt) |
+
+**Eerlijk:**
+- **Gang 3e** lost het slepen achteraan op (achtervoet staat korter op de grond dan de steunfractie en komt 16-23 mm omhoog), kantelt minder, maar is in de sim trager dan 1e en de pas is maar iets groter (55 mm). In de twee drempelwerelden viel hij één keer van de twintig (1e: nooit).
+- **Gang 3e grote pas** doet wat gevraagd is aan de achterkant (pas 71 mm, achtervoet 32-38 mm hoog), maar dan slepen de **voorvoeten**: met de krab-voorknie (grens −75°) laat een pas van 70 mm vooraan maar ~12-16 mm zwaai toe. Een extra ronde met sleepstraf ook vooraan (`--3e-voor`, 14 generaties, vanaf beide runs) vond niets beters: de voorvoeten bleven slepen en de gangen werden trager en wiebeliger.
+- Een grotere pas met hoge voorvoeten kan dus pas met een andere voorknie (zoals gang_AT_AT met de voorknieën naar voor) of langere poten. Dat is een keuze voor het team.
+- Zoals voor 1e is de verlengde nek een **schatting** (`NECK_DX_GANG1E`, [ONBEKEND]) en de sim nog niet geijkt: vergelijk onderling.
+
+**Testen op de robot (door een mens, volgens `_config/veiligheid-robot.md`):** eerst op een standaard (K → T), dan op de vloer 3 × 1 m naast Gang 1e. Kijk vooral of de achtervoeten nu loskomen en of bij **3e grote pas** de voorvoeten slepen. Resultaat in `LOGBOEK.md`.
+
+## 10. Gang 4e: Gang 1e met grotere schouderzwaai (simulatie, 2026-12-10)
+
+**Vraag van het team.** Gang 1e gebruikt de schouders weinig. Om over grotere obstakels en oneffen terrein te lopen moet er meer schouderbeweging in. Gemeten: bij 1e draait elke schouder maar 21,6° (voor) en 20,2° (achter) per cyclus; Gang K5 haalt 34°. De voorknie zit bij 1e al op −74,7° (grens −75°): meer zwaai vraagt een andere houding, niet alleen een grotere pas.
+
+**Grens van de krabhouding.** Een rooster over H, HF, voetbanen, pas en zwaaihoogte (tempo en fase van 1e, frame_checks schoon, sprong ≤ 30°) geeft met de krab-voorknie hoogstens ~33,5° schouderzwaai voor; achter kan tot ~40°.
+
+**Training:** `.venv\Scripts\python.exe dev-tools\gang1e_train.py 40 <uit.json> --strikt --4e --seed=<n> --par=8`. Zoals 1e `--strikt` plus:
+- straf 1,5 per graad schouderzwaai onder 32° en bonus 0,3 per graad erboven (tot 40°), voor- en achterpoten apart (`shoulder_swing`, `swing_term`);
+- pas 55-95 mm, eigen zwaaihoogte achter `liftR` (15-40 mm), cyclus 0,5-1,0 s;
+- de sleep- en sprongstraf van 3e;
+- 12 werelden per generatie: 4 vlak, 4 met steentjes (4-10 mm), 4 met een drempel van 10-25 mm (`terrain_worlds`);
+- `--par=N` evalueert de kandidaten parallel (zelfde uitkomst, ca. 10 × sneller).
+
+Run 1 (6 werelden, cyclus tot 2 s, start pas 78 mm) mislukte: de zoektocht ontweek de grote zwaai door heel traag te lopen (8 fps, 3 cm/s) en haalde zo nooit de drempel. Een rooster van 108 varianten toonde dat een hogere steunfractie (~0,6-0,7) de grote zwaai stabiel maakt; dat werd het startpunt van run 2. Uitvoer: `t3-ux-ui/lokaal/gang4e_*.json` (`gang4e_r2_seed23.json` = Gang 4e).
+
+**Resultaat (vaste testset, verlengde nek, 10 werelden per rij; extra rij drempel 25 mm):**
+
+| | Gang 1e | **Gang 4e** (run 2, seed 23) | run 2, seed 11 | run 1, seed 11 |
+|---|---|---|---|---|
+| schouderzwaai voor / achter | 21,6° / 20,2° | **30,7° / 36,4°** | 30,0° / 35,0° | 31,1° / 32,6° |
+| pas / zwaai voor / zwaai achter | 51 / 15 / 15 mm | 79 / 11 / 28 mm | 71 / 12 / 28 mm | 70 / 20 / 25 mm |
+| H, HF / steun / cyclus | 140, 135 / 51 % / 0,625 s | 133, 132 / 61 % / 0,625 s (25,6 fps) | 136, 134 / 68 % / 0,75 s | 141, 141 / 59 % / 0,875 s |
+| snelheid μ 0,30 / 0,45 / ruw | 12,9 / 13,2 / 12,3 cm/s | **18,6 / 18,6 / 17,3** | 12,9 / 12,7 / 10,6 | 11,9 / 11,2 / 10,3 |
+| rms-kanteling μ 0,30 | 4,2° | **1,9°** | 2,4° | 3,5° |
+| drempel 10 / 20 / 25 mm | 5 / 1 / 1 van 10 | **10 / 6 / 0** | 5 / 0 / 0 | 8 / 6 / 0 |
+| gevallen (van 70) | 0 | 1 (drempel 20 mm) | 3 | 5 |
+| contact voor / achter (μ 0,45) | 0,54 / 0,59 | 0,69 / 0,50 | | |
+| max. sprong per frame / voorknie min | 19,6° / −74,7° | 23,1° / −74,3° | 25,4° / −73,6° | 31,9° / −74,0° |
+
+Gang 4e staat in `gait_lab.py` (`SPECS['gang4e']`) en in de Gang-maker (`gait.js`, `GANG_SPECS`); parameters gecontroleerd gelijk, frame_checks schoon, max. hoek 94,3°.
+
+**Eerlijk:**
+- De schouders bewegen ~50 % (voor) en ~80 % (achter) meer dan bij 1e, en in de sim loopt 4e sneller, rustiger en komt hij veel vaker over een drempel. Over 25 mm komt geen enkele gang.
+- De **voorvoeten** komen maar 11 mm omhoog (1e: 15) en staan langer op de grond (69 % bij 61 % steun): de krab-voorknie laat bij een pas van 79 mm vooraan niet meer zwaai toe (zelfde knelpunt als 3e grote pas). De drempel wordt genomen met de grote schouderzwaai en de hoge achterzwaai, niet met hoge voorvoeten. Een hoge voorstap vraagt de voorknieën naar voor (zoals gang_AT_AT); dat is dan geen variant van 1e meer.
+- De achtervoeten slepen niet (contact 0,50 bij steun 0,61, 26-30 mm hoog): het probleem van 1e op de robot is in de sim opgelost.
+- Zoals voor 1e: verlengde nek = **schatting** (`NECK_DX_GANG1E`, [ONBEKEND]) en de sim is nog niet geijkt (§ 6): vergelijk onderling, niet in cm/s met de robot.
+
+**Testen op de robot (door een mens, volgens `_config/veiligheid-robot.md`):** Gang-maker → **Gang 4e** → eerst ▶ Op 3D-robot. Dan op een standaard (K → T): kijk of de voorknie (tot −74,3°) en de grote schouderzwaai nergens tegen stoten. Daarna op de vloer 3 × 1 m naast Gang 1e, en over een latje van 10 en 20 mm. Let op slepende voorvoeten. Resultaat in `LOGBOEK.md`.

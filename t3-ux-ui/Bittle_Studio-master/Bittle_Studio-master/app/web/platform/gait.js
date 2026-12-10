@@ -326,7 +326,6 @@ export const GANG_SPECS = [
     summary: 'krabhouding met grote schouderzwaai (~31°), realistische 25 fps, lage slip op rubber (μ 1,0) en koersvast bij 1 gladde poot (yaw 7,4°)' },
   { key: 'gangK5', name: 'Gang K5 (krachtschouder golf, 3+ voeten)', frames: 16, order: GANG_GOLF, duty: .75, H: 135, xcF: 12, xcR: -12, stride: 84, lift: 12, kFront: -1, kRear: 1, cycleSeconds: .78, fps: 20.51,
     summary: 'krabhouding in golfvolgorde (altijd ≥3 voeten aan de grond), grootste schouderzwaai (34°), laagste kanteling (1,3°), rustige 20,5 fps' },
-<<<<<<< Updated upstream
   // Gang K2_2 (2026-12-07): K2 met hogere zwaai van de voorpoten (14 i.p.v. 11 mm; op de robot haalt vooral rechtsvoor de grond nauwelijks los). Lichaam 134 -> 136 mm,
   // voetbaan voor 15 -> 16, pas 90 -> 82 mm om de voorknie binnen -75 te houden (min -73,2). Achterpoten en tempo (0,485 s, 33 fps) zoals K2. Nog niet op de robot getest.
   { key: 'gangK2_2', name: 'Gang K2_2 (K2, voorvoeten hoger)', frames: 16, order: { LV: 0, RA: .98, RV: .5, LA: .48 }, duty: .64, H: 136, xcF: 16, xcR: -23, stride: 82, lift: 14, liftR: 11, kFront: -1, kRear: 1, cycleSeconds: .485, fps: 32.99,
@@ -343,6 +342,19 @@ export const GANG_SPECS = [
   // (de knie buigt dan geleidelijk, de robot rolt over de voet). Getraind met dev-tools/gang1e_train.py --strikt --e2. Alleen voor de robot met verlengde nek.
   { key: 'gangE2', name: 'Gang E2 (verlengde nek, gestrekt landen)', frames: 16, order: { LV: 0, RA: .99, RV: .5, LA: .49 }, duty: .59, H: 144, HF: 141, xcF: 28, xcR: -15, stride: 40, lift: 19, kFront: -1, kRear: 1, cycleSeconds: .625, fps: 25.6,
     summary: 'Gang 1e met gestrekt landende voorpoten (voorknie -14° bij neerzetten, bij 1e -37°), voet blijft voor de schouder; sim met verschoven zwaartepunt ca. 11,6 cm/s (1e: 13,0); alleen voor de robot met verlengde nek' },
+  // Gang 3e (2026-12-10): 1e waarbij de achterpoten niet meer slepen (eigen zwaaihoogte achter, liftR). dev-tools/gang1e_train.py --3e --seed=11 (20 gen).
+  // Sim (verlengde nek): achtervoeten 48-55 % op de grond (steun 65 %; bij 1e 50-62 % bij steun 51 %), 16-23 mm hoog (1e: 11-15). Nog niet op de robot getest.
+  { key: 'gang3e', name: 'Gang 3e (verlengde nek, achterpoten hoger)', frames: 16, order: { LV: 0, RA: .96, RV: .5, LA: .46 }, duty: .65, H: 140, HF: 140, xcF: 11, xcR: -3, stride: 55, lift: 16, liftR: 21, kFront: -1, kRear: 1, cycleSeconds: .75, fps: 21.33,
+    summary: 'Gang 1e met hogere achterzwaai (21 mm) en pas 55 mm: achtervoeten slepen niet meer in de sim (16-23 mm hoog, 1e: 11-15), lager kantelen (3,0°, 1e 4,2°), wel trager (ca. 10 cm/s, 1e 13); alleen voor de robot met verlengde nek' },
+  // Gang 3e grote pas (2026-12-10): --3e --seed=23. Pas 71 mm en achterzwaai 33 mm (achtervoeten 32-38 mm hoog), maar met de krab-voorknie (grens -75) kan vooraan maar
+  // 12 mm zwaai: in de sim slepen nu de VOORvoeten (72-76 % contact bij steun 63 %). Max. 29° per frame (Gang-maker waarschuwt boven 25°). Nog niet op de robot getest.
+  { key: 'gang3e_groot', name: 'Gang 3e grote pas (verlengde nek)', frames: 16, order: { LV: 0, RA: .09, RV: .5, LA: .59 }, duty: .63, H: 133, HF: 133, xcF: 24, xcR: -27, stride: 71, lift: 12, liftR: 33, kFront: -1, kRear: 1, cycleSeconds: 1.125, fps: 14.22,
+    summary: 'pas 71 mm en achterpoten 33 mm omhoog (achtervoeten vrij, 32-38 mm), rustig 14 fps; maar de voorvoeten slepen in de sim (voorzwaai maar 12 mm door de -75° kniegrens), ca. 7 cm/s; alleen voor de robot met verlengde nek' },
+  // Gang 4e (2026-12-10): Gang 1e (diagonale paren, verlengde nek, krabhouding) met veel meer schouderbeweging voor obstakels en oneffen terrein: schouderzwaai 31° voor en
+  // 36° achter (1e: 22° en 20°), pas 79 mm, lichaam 133 mm, achtervoeten 28 mm omhoog, voorvoeten 11 mm (de voorknie zit op -74,3 van de -75 grens), steun 61 %.
+  // Getraind met dev-tools/gang1e_train.py --strikt --4e (straf onder 32° zwaai, werelden met steentjes en drempels). Alleen voor de robot met verlengde nek. Nog niet op de robot getest.
+  { key: 'gang4e', name: 'Gang 4e (verlengde nek, grote schouderzwaai)', frames: 16, order: { LV: 0, RA: .1, RV: .5, LA: .6 }, duty: .61, H: 133, HF: 132, xcF: 13, xcR: -16, stride: 79, lift: 11, liftR: 28, kFront: -1, kRear: 1, cycleSeconds: .625, fps: 25.6,
+    summary: 'Gang 1e met grotere schouderzwaai (31° voor, 36° achter; 1e: 22° en 20°) voor obstakels en oneffen terrein; sim met verschoven zwaartepunt ca. 18,6 cm/s (1e: 13), 10/10 over 10 mm en 6/10 over 20 mm (1e: 5/10 en 1/10); alleen voor de robot met verlengde nek' },
   // Gang 3 achterom (Joren, 2026-12-07): exact Gang 3, maar in omgekeerde tijdsrichting (reverse), omdat Gang 3 op de echte robot achteruit loopt. Nog niet getest op de robot.
   { key: 'gang3r', name: 'Gang 3 achterom (krachtschouder omgekeerd)', frames: 16, order: GANG_DIAGONAAL, duty: .55, H: 140, xcF: 20, xcR: -20, stride: 58, lift: 17, kFront: -1, kRear: 1, cycleSeconds: 1, fps: 16, reverse: true,
     summary: 'Gang 3 met omgekeerde tijdsrichting: zelfde houding, hoeken en tempo, maar de voeten bewegen de andere kant op (vooruit als Gang 3 achteruit loopt)' },
@@ -356,12 +368,10 @@ export const GANG_SPECS = [
     summary: 'krab: laag (126 mm), voorvoeten ver vooruit (60 mm voor de schouder), knieën naar binnen, voorvoet 16 mm en achtervoet 32 mm omhoog; korte pas door de -75° kniegrens' },
   { key: 'gangX2b', name: 'Gang X2b (krab grote pas)', frames: 16, order: { LV: 0, RA: .08, RV: .5, LA: .58 }, duty: .65, H: 132, xcF: 35, xcR: -40, stride: 68, lift: 14, liftR: 32, kFront: -1, kRear: 1, cycleSeconds: .8, fps: 20,
     summary: 'krab: lager (132 mm), voeten vooruit, grote pas (68 mm) met schouders, knieën naar binnen, voorvoet 14 mm en achtervoet 32 mm omhoog' },
-=======
   { key: 'gang_AT_AT', name: 'gang_AT_AT', frames: 32, order: GANG_GOLF, duty: .82, H: 129, xcF: 10, xcR: -30, stride: 61, lift: 30, kFront: 1, kRear: 1, cycleSeconds: 1.5, fps: 21.33,
     summary: 'AT-AT-stap: traag, één poot tegelijk (achter dan voor, zelfde kant), vlak lichaam, voeten 30 mm op, voorknieën naar voor; sim ~4,5 cm/s, 8/10 over 10 mm, 2/10 over 20 mm' },
   { key: 'gang_AT_AT_krab', name: 'gang_AT_AT (krab)', frames: 32, order: GANG_GOLF, duty: .82, H: 138, xcF: 3, xcR: -9, stride: 58, lift: 16, kFront: -1, kRear: 1, cycleSeconds: 1.375, fps: 23.27,
     summary: 'AT-AT-stap in de bekende krabhouding (voorknie naar binnen): lagere stap (16 mm), vloeiendst (max. 18° per frame); sim ~4,9 cm/s, 5/10 over 10 mm' },
->>>>>>> Stashed changes
 ];
 
 /** Bouwt een ingebouwde gang (conv 'robot', zonder klemmen: elke hoek valt binnen GANG_BOUNDS, anders een fout). */

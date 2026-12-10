@@ -309,6 +309,7 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
     energy, slip, nonfoot, fell, tilt2, maxtilt = 0., 0., 0, False, 0., 0.
     start = None
     trace, heights, zs = [], {}, []
+    touch = {f: 0 for f in sim.feet}   # per foot: samples with ground contact (added 2026-12-10 for Gang 3e: rear feet dragging)
     for st in range(steps):
         t = st / HZ
         idx = 0 if t < settle_s else int((t - settle_s) * fps) % n
@@ -338,6 +339,8 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
             if cp[3] not in sim.feet:
                 nonfoot += 1
         for f in sim.feet:
+            if any(cp[3] == f for cp in cps):
+                touch[f] += 1
             if any(cp[3] == f and cp[2] == sim.plane for cp in cps):
                 ls = p.getLinkState(rob, f, computeLinkVelocity=1, physicsClientId=c)
                 slip += math.hypot(ls[6][0], ls[6][1]) * 4 / HZ
@@ -358,6 +361,9 @@ def episode(sim, frames, fps, dr, walk_s=6., settle_s=1., record=False):
            'clearance_mm': float(np.mean([1000 * np.percentile(v, 90) for v in heights.values()])) if heights else 0.,
            # body bob: std of the body height while walking (mm); added 2026-12-07 for gang_AT_AT (a level, steady body)
            'bob_mm': float(1000 * np.std(zs)) if len(zs) > 1 else 0.,
+           # per foot (LV, RV, RA, LA): share of the walk with contact, and swing clearance (90th pct, mm; 0 = never in the air)
+           'contact_share': [round(touch[f] / samples, 3) for f in sim.feet],
+           'clearance_per_foot_mm': [round(1000 * float(np.percentile(heights[f], 90)), 1) if heights.get(f) else 0. for f in sim.feet],
            'crossed_step': bool(dr.get('step_mm')) and not fell and pos[0] > .13 + .01 + SHOULDER_X + .03}
     if record:
         res['trace'] = trace
@@ -444,13 +450,21 @@ SPECS = {
     # Gang E2 (2026-12-07): 1e met gestrekt landende voorpoten (--e2 in dev-tools/gang1e_train.py); evalueer met NECK_DX = NECK_DX_GANG1E; = gait.js
     'gangE2': {**GANG3, 'name': 'Gang E2 (verlengde nek, gestrekt landen)', 'order': {'LV': 0, 'RA': .99, 'RV': .5, 'LA': .49}, 'duty': .59,
                'H': 144, 'HF': 141, 'xcF': 28, 'xcR': -15, 'stride': 40, 'lift': 19, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .625, 'fps': 25.6},
+    # Gang 3e (2026-12-10): 1e met hogere achterzwaai (gang1e_train.py --3e --seed=11; grote pas: --seed=23); evalueer met NECK_DX = NECK_DX_GANG1E; = gait.js
+    'gang3e': {**GANG3, 'name': 'Gang 3e (verlengde nek, achterpoten hoger)', 'order': {'LV': 0, 'RA': .96, 'RV': .5, 'LA': .46}, 'duty': .65,
+               'H': 140, 'HF': 140, 'xcF': 11, 'xcR': -3, 'stride': 55, 'lift': 16, 'liftR': 21, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .75, 'fps': 21.33},
+    'gang3e_groot': {**GANG3, 'name': 'Gang 3e grote pas (verlengde nek)', 'order': {'LV': 0, 'RA': .09, 'RV': .5, 'LA': .59}, 'duty': .63,
+                     'H': 133, 'HF': 133, 'xcF': 24, 'xcR': -27, 'stride': 71, 'lift': 12, 'liftR': 33, 'kFront': -1, 'kRear': 1, 'cycleSeconds': 1.125, 'fps': 14.22},
+    # Gang 4e (2026-12-10): 1e met veel meer schouderbeweging (31/36 deg i.p.v. 22/20) voor obstakels en oneffen terrein
+    # ('--strikt --4e --seed=23 --par=8', 40 gen, run 2 in dev-tools/gang1e_train.py); evalueer met NECK_DX = NECK_DX_GANG1E; = gait.js
+    'gang4e': {**GANG3, 'name': 'Gang 4e (verlengde nek, grote schouderzwaai)', 'order': {'LV': 0, 'RA': .1, 'RV': .5, 'LA': .6}, 'duty': .61,
+               'H': 133, 'HF': 132, 'xcF': 13, 'xcR': -16, 'stride': 79, 'lift': 11, 'liftR': 28, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .625, 'fps': 25.6},
     'gangK3': {**GANG3, 'name': 'Gang K3 (krachtschouder terrein)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .68,
                'H': 140, 'xcF': 14, 'xcR': -13, 'stride': 60, 'lift': 17, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .615, 'fps': 26.02},
     'gangK4': {**GANG3, 'name': 'Gang K4 (krachtschouder lage-slip / rubber)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .7,
                'H': 137, 'xcF': 14, 'xcR': -19, 'stride': 78, 'lift': 14, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .64, 'fps': 25.0},
     'gangK5': {**GANG3, 'name': 'Gang K5 (krachtschouder golf, 3+ voeten)', 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .75,
                'H': 135, 'xcF': 12, 'xcR': -12, 'stride': 84, 'lift': 12, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .78, 'fps': 20.51},
-<<<<<<< Updated upstream
     # Gang X1 (extreem, 2026-12-07): laag, grote pas, hoge zwaai, voorknieen naar voor; = gait.js
     'gangX1': {**GANG3, 'name': 'Gang X1 (extreem laag, hoog tillen)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .65,
                'H': 116, 'xcF': 32, 'xcR': -40, 'stride': 108, 'lift': 34, 'kFront': 1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
@@ -459,14 +473,12 @@ SPECS = {
                 'H': 126, 'xcF': 60, 'xcR': -45, 'stride': 40, 'lift': 16, 'liftR': 32, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
     'gangX2b': {**GANG3, 'name': 'Gang X2b (krab grote pas)', 'order': {'LV': 0, 'RA': .08, 'RV': .5, 'LA': .58}, 'duty': .65,
                 'H': 132, 'xcF': 35, 'xcR': -40, 'stride': 68, 'lift': 14, 'liftR': 32, 'kFront': -1, 'kRear': 1, 'cycleSeconds': .8, 'fps': 20},
-=======
     # gang_AT_AT (2026-12-07, run 2 with the smoothness penalty): 'optimise-atat 16 out.json 1 7' (front knees forward)
     # and 'optimise-atat 16 out.json -1 7' (krab); = gait.js GANG_SPECS
     'gang_AT_AT': {**GANG3, 'name': 'gang_AT_AT', 'frames': 32, 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .82,
                    'H': 129, 'xcF': 10, 'xcR': -30, 'stride': 61, 'lift': 30, 'kFront': 1, 'kRear': 1, 'cycleSeconds': 1.5, 'fps': 21.33},
     'gang_AT_AT_krab': {**GANG3, 'name': 'gang_AT_AT (krab)', 'frames': 32, 'order': {'LA': 0, 'LV': .25, 'RA': .5, 'RV': .75}, 'duty': .82,
                         'H': 138, 'xcF': 3, 'xcR': -9, 'stride': 58, 'lift': 16, 'kFront': -1, 'kRear': 1, 'cycleSeconds': 1.375, 'fps': 23.27},
->>>>>>> Stashed changes
 }
 # search space: name -> (low, high); fps follows from frames / cycle
 KFRONT = -1   # knee bend of the front legs: -1 = lower leg inward (Gang 3 'krab'), +1 = forward (Gang 4); 'optimise ... +1' switches
@@ -508,6 +520,8 @@ def evaluate(sim, spec, drs, walk_s=6., rew=None):
     score = float(np.mean(rs) - .5 * np.std(rs)) - pen      # risk-averse: mean minus half a std over the randomised worlds
     agg = {k: round(float(np.mean([m[k] for m in ms])), 2) for k in ('speed_cm_s', 'drift_cm', 'yaw_deg', 'rms_tilt_deg', 'max_tilt_deg', 'energy_J', 'slip_m', 'body_contact_share', 'bob_mm')}
     agg['clearance_mm'] = round(float(np.mean([m['clearance_mm'] for m in ms])), 1)
+    agg['contact_share'] = [round(float(v), 3) for v in np.mean([m['contact_share'] for m in ms], 0)]          # LV, RV, RA, LA
+    agg['clearance_per_foot_mm'] = [round(float(v), 1) for v in np.mean([m['clearance_per_foot_mm'] for m in ms], 0)]
     agg['crossed_step'] = int(sum(m['crossed_step'] for m in ms))
     agg['falls'] = int(sum(m['fell'] for m in ms))
     agg['episodes'] = len(ms)
