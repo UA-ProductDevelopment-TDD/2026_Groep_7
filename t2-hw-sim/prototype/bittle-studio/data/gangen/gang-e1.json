@@ -1,0 +1,23 @@
+{
+  "format": "bittle-gang",
+  "version": 1,
+  "name": "Gang E1 (verlengde nek, kantelgang)",
+  "author": "Jolan (team), overgenomen uit Gang-maker 'Gang 1e', main 2026-12-07",
+  "note": "Diagonale paren (RV+LA, dan LV+RA) voor de robot met verlengde nek: voorschouders 5 mm lager, 51 % steun, 25,6 frames/s. Volgens het team de best werkende gang. Gemaakt in simulatie (dev-tools/gang1e_train.py --strikt in de teamrepo).",
+  "spec": {
+    "frames": 16,
+    "order": { "LV": 0, "RA": 0.91, "RV": 0.5, "LA": 0.41 },
+    "duty": 0.51,
+    "H": 140,
+    "HF": 135,
+    "xcF": 21,
+    "xcR": -26,
+    "stride": 51,
+    "lift": 15,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 0.625,
+    "fps": 25.6,
+    "reverse": false
+  }
+}

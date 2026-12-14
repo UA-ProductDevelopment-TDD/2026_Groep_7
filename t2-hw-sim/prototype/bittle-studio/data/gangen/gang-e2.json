@@ -1,0 +1,23 @@
+{
+  "format": "bittle-gang",
+  "version": 1,
+  "name": "Gang E2 (verlengde nek, gestrekt landen)",
+  "author": "Jolan (team), overgenomen uit Gang-maker 'Gang E2', main 2026-12-07",
+  "note": "Gang E1 waarbij de voorpoten bijna gestrekt landen (voorknie -14° bij neerzetten in plaats van -37°) en tijdens de steun voor de schouder blijven: de robot rolt over de voet. Voor de robot met verlengde nek. Gemaakt in simulatie (dev-tools/gang1e_train.py --strikt --e2 in de teamrepo).",
+  "spec": {
+    "frames": 16,
+    "order": { "LV": 0, "RA": 0.99, "RV": 0.5, "LA": 0.49 },
+    "duty": 0.59,
+    "H": 144,
+    "HF": 141,
+    "xcF": 28,
+    "xcR": -15,
+    "stride": 40,
+    "lift": 19,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 0.625,
+    "fps": 25.6,
+    "reverse": false
+  }
+}

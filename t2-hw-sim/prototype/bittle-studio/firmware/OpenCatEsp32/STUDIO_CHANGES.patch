@@ -1,0 +1,261 @@
+diff --git a/OpenCatEsp32.ino b/OpenCatEsp32.ino
+index 2840aea..be51f7e 100644
+--- a/OpenCatEsp32.ino
++++ b/OpenCatEsp32.ino
+@@ -10,6 +10,13 @@
+ // #define BiBoard_V0_1  //ESP32 Board with 12 channels of built-in PWM for joints
+ // #define BiBoard_V0_2
+ #define BiBoard_V1_0
++// Bittle Studio (team 2026_Groep_7), 2026-12-14: our own changes, all marked STUDIO_FIRMWARE:
++// - no random behaviours: 'z' answers 'z' and never switches them on;
++// - the gyro balance stays off after 'gb' (also after skills, kbalance, rest...) until 'gB'; remembered after a restart;
++//   with it off, the robot does not react to being lifted, dropped or flipped either;
++// - at power-on the robot goes to its zero (the posture "calib": every joint 0 = our zero, set with the c offsets);
++// - no joint limits (angleLimit): only the servo's own travel 0..270.
++#define STUDIO_FIRMWARE
+ // #define BiBoard2  //ESP32 Board with 16 channels of PCA9685 PWM for joints
+ //***********************
+ 
+@@ -24,7 +31,7 @@
+ #define DOUBLE_LIGHT              // for double light sensor
+ #define DOUBLE_INFRARED_DISTANCE  // for double distance sensor
+ #define GESTURE                   // for Gesture module
+-#define CAMERA                    // for Mu Vision camera
++// #define CAMERA                    // for Mu Vision camera. Bittle Studio: off (we use the XIAO camera; saves installing MuVisionSensor3 and Sentry)
+ #define QUICK_DEMO                // for quick demo
+ // #define ROBOT_ARM                 // for attaching head clip arm
+ #include "src/OpenCat.h"
+@@ -82,6 +89,9 @@ void loop() {
+   //  //— read environment sensors (low level)
+   readEnvironment();  // update the gyro data
+   //  //— special behaviors based on sensor events
++#ifdef STUDIO_FIRMWARE
++  if (gyroUserOff) gyroBalanceQ = false;  // the gyro balance stays off until 'gB'
++#endif
+   dealWithExceptions();  // low battery, fall over, lifted, etc.
+   if (!tQueue->cleared()) {
+     tQueue->popTask();
+@@ -102,6 +112,9 @@ void loop() {
+   playLight();
+ #endif
+   reaction();
++#ifdef STUDIO_FIRMWARE
++  if (gyroUserOff) gyroBalanceQ = false;
++#endif
+ 
+ #ifdef WEB_SERVER
+   WebServerLoop();  // Handle asynchronous Web requests
+diff --git a/src/OpenCat.h b/src/OpenCat.h
+index 693d2c4..bfb1911 100644
+--- a/src/OpenCat.h
++++ b/src/OpenCat.h
+@@ -464,6 +464,9 @@ bool updateGyroQ = true;
+ bool fineAdjustQ = true;
+ bool gyroBalanceQ = true;  // true = CONTINUOUSLY access recovery options in dealWithExceptions().
+ bool gyroBalanceQlag = true;  // to record the origal gyroBalanceQ value.
++#ifdef STUDIO_FIRMWARE
++bool gyroUserOff = true;  // Bittle Studio: 'gb' switches the gyro balance off until 'gB' (kept in the config, "gyroOff")
++#endif
+ bool printGyroQ = false;  // true = CONTINUOUSLY access print6Axis() which prints Gyro (IMU) data.
+ bool readFeedbackQ = false;  // true = CONTINUOUSLY access servoFeedback() which prints servo angles.
+ bool followFeedbackQ = false;  // true = CONTINUOUSLY access servoFollow() which follows servo angles as servos are
+@@ -576,7 +579,13 @@ int angleLimit[][2] = {
+ };
+ #else
+ int8_t rotationDirection[] = {1, -1, -1, 1, 1, -1, 1, -1, 1, -1, -1, 1, -1, 1, 1, -1};
+-#ifdef BITTLE
++#if defined BITTLE && defined STUDIO_FIRMWARE
++// Bittle Studio: no joint limits, only the servo's travel (calibratedPWM keeps the pulse within 0..270)
++int angleLimit[][2] = {
++    {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270},
++    {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270}, {-270, 270},
++};
++#elif defined BITTLE
+ int angleLimit[][2] = {
+     {-120, 120},
+ #ifdef ROBOT_ARM
+@@ -664,6 +673,9 @@ void initRobot() {
+   Wire.begin();
+   // #endif
+   SoftwareVersion = SoftwareVersion + BOARD + "_" + DATE;
++#ifdef STUDIO_FIRMWARE
++  SoftwareVersion = SoftwareVersion + "_studio";
++#endif
+   PTL('k');
+   PTLF("Flush the serial buffer...");
+   PTL("\n* Start *");
+@@ -679,6 +691,11 @@ void initRobot() {
+ #endif
+   newBoard = newBoardQ();
+   configSetup();
++#if defined STUDIO_FIRMWARE && !defined I2C_EEPROM_ADDRESS
++  gyroUserOff = config.getBool("gyroOff", true);
++  PTF("Gyro balance (Studio): ");
++  PTL(gyroUserOff ? "off" : "on");
++#endif
+   PTF("Buzzer volume: ");
+   PT(buzzerVolume);
+   PTL("/10");
+@@ -747,7 +764,11 @@ void initRobot() {
+   // Bluetooth mode intelligent switching initialization
+   initBluetoothModes();
+   tQueue = new TaskQueue();
++#ifdef STUDIO_FIRMWARE
++  loadBySkillName("calib");  // Bittle Studio: straight to our zero (every joint 0), not to rest
++#else
+   loadBySkillName("rest");  // must have to avoid memory crash. need to check why.
++#endif
+                             // allCalibratedPWM(currentAng); alone will lead to crash
+   delay(500);
+   
+@@ -765,8 +786,13 @@ void initRobot() {
+       getImuException();
+     }
+     print6Axis();
++#ifndef STUDIO_FIRMWARE
+     tQueue->addTask((imuException) ? T_SERVO_CALIBRATE : T_REST, "");
++#endif
+   }
++#endif
++#ifdef STUDIO_FIRMWARE
++  tQueue->addTask(T_SKILL, "calib");  // Bittle Studio: at power-on only our zero (every joint 0)
+ #endif
+   PTL("Ready!");
+   beep(24, 50);
+diff --git a/src/motion.h b/src/motion.h
+index 98c738d..fb2d7c2 100644
+--- a/src/motion.h
++++ b/src/motion.h
+@@ -7,6 +7,12 @@ void calibratedPWM(byte i, float angle, float speedRatio = 0) {
+     return;
+   int actualServoIndex = (PWM_NUM == 12 && i > 3) ? i - 4 : i;
+   angle = max(float(angleLimit[i][0]), min(float(angleLimit[i][1]), angle));
++#ifdef STUDIO_FIRMWARE
++  {  // Bittle Studio: no joint limits, but never past the servo's travel 0..270
++    float lo = (0 - calibratedZeroPosition[i]) * rotationDirection[i], hi = (270 - calibratedZeroPosition[i]) * rotationDirection[i];
++    angle = max(min(lo, hi), min(max(lo, hi), angle));
++  }
++#endif
+   int duty0 = calibratedZeroPosition[i] + currentAng[i] * rotationDirection[i];
+   previousAng[i] = currentAng[i];
+   currentAng[i] = angle;
+@@ -585,7 +591,11 @@ void updateCPG() {
+     if (subToken == 'q') {
+       printToAllPorts('r');
+       token = T_REST;
++#ifdef STUDIO_FIRMWARE
++      gyroBalanceQ = !gyroUserOff;
++#else
+       gyroBalanceQ = true;
++#endif
+     }
+     cpg->printCPG();
+     gyroBalanceQ = false;
+diff --git a/src/reaction.h b/src/reaction.h
+index 9977996..3f3ff08 100644
+--- a/src/reaction.h
++++ b/src/reaction.h
+@@ -338,6 +338,17 @@ bool lowBattery() {
+ }
+ #endif
+ 
++#ifdef STUDIO_FIRMWARE
++// Bittle Studio: remember whether the gyro balance is switched off (in the config, only when it changes)
++void studioGyroOff(bool off) {
++  if (off == gyroUserOff) return;
++  gyroUserOff = off;
++#ifndef I2C_EEPROM_ADDRESS
++  config.putBool("gyroOff", off);
++#endif
++}
++#endif
++
+ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever" loop() of OpenCatEsp32.ino
+   if (newCmdIdx) {
+     // PTLF("-----");
+@@ -345,8 +356,13 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
+     if (initialBoot) {  //-1 for marking the boot-up calibration state
+       fineAdjustQ = true;
+       // updateGyroQ = true;
++#ifdef STUDIO_FIRMWARE
++      gyroBalanceQ = !gyroUserOff;
++      autoSwitch = false;  // Bittle Studio: never random behaviours
++#else
+       gyroBalanceQ = true;
+       autoSwitch = RANDOM_MIND;
++#endif
+       initialBoot = false;
+     }
+ #ifdef PWM_LED_PIN
+@@ -370,7 +386,11 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
+     if ((lastToken == T_SERVO_CALIBRATE || lastToken == T_REST || lastToken == T_SERVO_FOLLOW || !strcmp(lastCmd, "fd"))
+         && token != T_SERVO_CALIBRATE) {
+       // updateGyroQ = true;
++#ifdef STUDIO_FIRMWARE
++      gyroBalanceQ = !gyroUserOff;
++#else
+       gyroBalanceQ = true;  // This is the default state for this "Q" boolean with all tokens except (T_SERVO_CALIBRATE
++#endif
+                             // && when lastToken is one of the listed values)
+       printToAllPorts('G');
+     }
+@@ -494,8 +514,13 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
+       case T_RANDOM_MIND:
+         {
+           if (token == T_RANDOM_MIND) {
++#ifdef STUDIO_FIRMWARE
++            autoSwitch = false;  // Bittle Studio: random behaviours are switched off for good
++            token = 'z';
++#else
+             autoSwitch = !autoSwitch;
+             token = autoSwitch ? 'Z' : 'z';  // G for activated gyro
++#endif
+           }
+ #ifdef GYRO_PIN
+       else if (token == T_GYRO)
+@@ -505,6 +530,9 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
+           gyroBalanceQ = !gyroBalanceQ;
+           token = gyroBalanceQ ? 'G' : 'g'; // G for activated gyro
+           resetAdjust();
++#ifdef STUDIO_FIRMWARE
++          studioGyroOff(!gyroBalanceQ);
++#endif
+         }
+         else
+         {
+@@ -574,6 +602,9 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
+               }
+               else if (toupper(newCmd[i]) == C_GYRO_BALANCE){  // if newCmd[i] is 'b' or 'B'
+                 gyroBalanceQ = (newCmd[i] == C_GYRO_BALANCE); // if newCmd[i] == T_GYRO_FINENESS, gyroBalanceQ is true. else is false.
++#ifdef STUDIO_FIRMWARE
++                studioGyroOff(!gyroBalanceQ);  // 'gb' stays off, 'gB' stays on, also after a restart
++#endif
+                 if (!gyroBalanceQ) {
+                   gyroBalanceQ = false;
+                   printToAllPorts('g');
+@@ -594,7 +625,11 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
+                 }
+                 else if (newState && !updateGyroQ) {
+                   updateGyroQ = true;
++#ifdef STUDIO_FIRMWARE
++                  gyroBalanceQ = !gyroUserOff;
++#else
+                   gyroBalanceQ = true;
++#endif
+                   createIMUTask();
+                 }
+               }
+diff --git a/src/skill.h b/src/skill.h
+index ceb9009..cbe46d9 100644
+--- a/src/skill.h
++++ b/src/skill.h
+@@ -286,6 +286,9 @@ public:
+       int8_t repeat = loopCycle[2] >= 0 && loopCycle[2] < 2 ? 0 : loopCycle[2] - 1;
+       gyroBalanceQlag = gyroBalanceQ;
+       gyroBalanceQ = strcmp(skillName, "bf") && strcmp(skillName, "ff") && strcmp(skillName, "flipF") && strcmp(skillName, "flipD") && strcmp(skillName, "flipL") && strcmp(skillName, "flipR") && strcmp(skillName, "pd") && strcmp(skillName, "hds") && strcmp(skillName, "bx") && strstr(skillName, "rl") == NULL;  // won't read gyro for fast motion
++#ifdef STUDIO_FIRMWARE
++      if (gyroUserOff) gyroBalanceQ = false;
++#endif
+       for (byte c = 0; c < abs(period); c++) {                                                                                                                                                                                                                                                                         // the last two in the row are transition speed and delay
+         Stream *serialPort = NULL;
+         String source;

@@ -1,0 +1,16 @@
+{
+  "camera": {
+    "height": 0.1,
+    "forward": 0.1,
+    "tilt": 0.0,
+    "hfov": 53.0
+  },
+  "tof": {
+    "mirror": false,
+    "flip": false,
+    "rotate": true,
+    "shiftX": 0.26,
+    "shiftY": 0.3,
+    "fov": 45.0
+  }
+}

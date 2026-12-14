@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bittle Studio</title>
+<link rel="stylesheet" href="/web/studio.css">
+<script type="importmap">{"imports":{"three":"/web/vendor/three/build/three.module.js","three/addons/":"/web/vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">B</span><span>Bittle Studio</span></div>
+
+  <div class="group" role="group" aria-label="Robot">
+    <span class="dot" id="robotDot" aria-hidden="true"></span>
+    <span class="label">Robot</span>
+    <button type="button" id="connectBle" class="primary" title="Bittle via Bluetooth (Chrome of Edge)">Bluetooth</button>
+    <button type="button" id="connectUsb" title="Bittle via de USB-kabel">USB</button>
+    <button type="button" id="connectTest" title="Zonder robot oefenen: commando's verschijnen alleen in het logboek">Test</button>
+    <button type="button" id="disconnectRobot" hidden>Verbreek</button>
+    <span class="status" id="robotStatus">niet verbonden</span>
+  </div>
+
+  <div class="group" role="group" aria-label="Camera en ToF">
+    <span class="dot" id="cameraDot" aria-hidden="true"></span>
+    <span class="label">Camera + ToF</span>
+    <select id="cameraPort" aria-label="Poort van de camera-XIAO"></select>
+    <input id="cameraHost" type="text" size="16" spellcheck="false" placeholder="bittle-camera.local" aria-label="Wifi-adres van de camera" hidden>
+    <button type="button" id="connectCamera">Verbind</button>
+    <button type="button" id="disconnectCamera" hidden>Verbreek</button>
+    <span class="status" id="cameraStatus">uit</span>
+  </div>
+
+  <div class="group" role="group" aria-label="Gyro" id="gyroBox"></div>
+
+  <div class="group basis" role="group" aria-label="Basisfuncties" id="basisBox"></div>
+
+  <button type="button" id="stopAll" class="stop" title="Stopt alles: de robot gaat naar de balanshouding (kbalance). Sneltoets Esc.">■ Stop</button>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Tabbladen">
+  <button type="button" role="tab" id="tabStudio" data-tab="studio" aria-selected="true">Studio</button>
+  <button type="button" role="tab" id="tabKeyframes" data-tab="keyframes" aria-selected="false">Wandelpatroon maken</button>
+  <button type="button" role="tab" id="tabKalibratie" data-tab="kalibratie" aria-selected="false">Kalibreren</button>
+</nav>
+
+<main class="layout">
+  <section class="card twin-card" aria-label="3D-robot en omgeving">
+    <div class="card-head"><h2>3D-robot en omgeving</h2><span class="note" id="twinInfo">Bittle X met Try 2-poten (team-nul)</span></div>
+    <div class="twin-view" id="twinView"><div class="overlay" id="twinOverlay">3D-model laden…</div></div>
+    <div class="row toolbar" id="omgevingBar"></div>
+    <div class="row toolbar" id="robotBar">
+      <button type="button" id="zeroPose" title="Elk gewricht naar zijn nulpunt (robothoek 0), zoals vastgelegd in het tabblad Kalibreren">Nulpositie</button>
+      <span class="note">elk gewricht naar zijn nulpunt (robothoek 0) · nulpunten, hoeken en uitersten per servo: tabblad Kalibreren</span>
+    </div>
+  </section>
+
+  <section class="card" id="cameraPanel" aria-label="Camera en ToF"></section>
+
+  <section class="card" id="gangenPanel" aria-label="Gangen"></section>
+
+  <section class="card keyframe-card" id="keyframePanel" aria-label="Keyframes" hidden></section>
+
+  <section class="card kalibratie-card" id="kalibratiePanel" aria-label="Kalibreren"></section>
+
+  <section class="card log-card" aria-label="Logboek">
+    <details>
+      <summary>Logboek (wat naar de robot gaat en terugkomt)</summary>
+      <div class="log" id="log" role="log" aria-live="off"></div>
+    </details>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="/web/main.js"></script>
+</body>
+</html>
