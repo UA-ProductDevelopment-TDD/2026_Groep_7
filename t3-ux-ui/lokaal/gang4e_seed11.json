@@ -1,0 +1,607 @@
+{
+ "neck_dx_m": 0.023782352941176473,
+ "best": {
+  "name": "Gang 4e",
+  "frames": 16,
+  "order": {
+   "LV": 0,
+   "RA": 0.15,
+   "RV": 0.5,
+   "LA": 0.65
+  },
+  "duty": 0.59,
+  "H": 141,
+  "HF": 141,
+  "xcF": 13,
+  "xcR": -13,
+  "stride": 70,
+  "lift": 20,
+  "kFront": -1,
+  "kRear": 1,
+  "cycleSeconds": 0.875,
+  "fps": 18.29,
+  "liftR": 25
+ },
+ "score": -1.7531855647883214,
+ "ranked": [
+  [
+   -1.7531855647883214,
+   {
+    "name": "Gang 4e",
+    "frames": 16,
+    "order": {
+     "LV": 0,
+     "RA": 0.15,
+     "RV": 0.5,
+     "LA": 0.65
+    },
+    "duty": 0.59,
+    "H": 141,
+    "HF": 141,
+    "xcF": 13,
+    "xcR": -13,
+    "stride": 70,
+    "lift": 20,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 0.875,
+    "fps": 18.29,
+    "liftR": 25
+   }
+  ],
+  [
+   -6.6064786947459435,
+   {
+    "name": "Gang 4e",
+    "frames": 16,
+    "order": {
+     "LV": 0,
+     "RA": 0.13,
+     "RV": 0.5,
+     "LA": 0.63
+    },
+    "duty": 0.5,
+    "H": 139,
+    "HF": 137,
+    "xcF": 16,
+    "xcR": -9,
+    "stride": 63,
+    "lift": 14,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.0,
+    "fps": 16.0,
+    "liftR": 32
+   }
+  ],
+  [
+   -7.378718046307937,
+   {
+    "name": "Gang 4e",
+    "frames": 16,
+    "order": {
+     "LV": 0,
+     "RA": 0.13,
+     "RV": 0.5,
+     "LA": 0.63
+    },
+    "duty": 0.51,
+    "H": 141,
+    "HF": 141,
+    "xcF": 12,
+    "xcR": -11,
+    "stride": 61,
+    "lift": 13,
+    "kFront": -1,
+    "kRear": 1,
+    "cycleSeconds": 1.0,
+    "fps": 16.0,
+    "liftR": 40
+   }
+  ]
+ ],
+ "test_best": {
+  "mu=0.30": {
+   "speed_cm_s": 11.86,
+   "drift_cm": 0.57,
+   "yaw_deg": 0.32,
+   "rms_tilt_deg": 3.51,
+   "max_tilt_deg": 6.81,
+   "energy_J": 1.86,
+   "slip_m": 1.06,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.38,
+   "clearance_mm": 25.3,
+   "contact_share": [
+    0.742,
+    0.677,
+    0.503,
+    0.473
+   ],
+   "clearance_per_foot_mm": [
+    18.1,
+    21.7,
+    31.8,
+    29.6
+   ],
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 9.87,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 81.0,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 21.33,
+    "min_gap_mm": 61.89,
+    "problems": []
+   },
+   "max_jump_deg": 31.9,
+   "shoulder_swing_deg": [
+    31.1,
+    32.6
+   ]
+  },
+  "mu=0.45": {
+   "speed_cm_s": 11.18,
+   "drift_cm": 0.93,
+   "yaw_deg": 1.91,
+   "rms_tilt_deg": 3.73,
+   "max_tilt_deg": 7.53,
+   "energy_J": 2.09,
+   "slip_m": 0.78,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.66,
+   "clearance_mm": 23.1,
+   "contact_share": [
+    0.669,
+    0.638,
+    0.484,
+    0.445
+   ],
+   "clearance_per_foot_mm": [
+    14.9,
+    17.4,
+    29.4,
+    30.6
+   ],
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 10.24,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 81.0,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 21.33,
+    "min_gap_mm": 61.89,
+    "problems": []
+   },
+   "max_jump_deg": 31.9,
+   "shoulder_swing_deg": [
+    31.1,
+    32.6
+   ]
+  },
+  "mu=0.80 (oude sim)": {
+   "speed_cm_s": 6.48,
+   "drift_cm": -7.56,
+   "yaw_deg": -10.94,
+   "rms_tilt_deg": 8.05,
+   "max_tilt_deg": 21.24,
+   "energy_J": 2.42,
+   "slip_m": 0.56,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.22,
+   "clearance_mm": 28.9,
+   "contact_share": [
+    0.57,
+    0.58,
+    0.342,
+    0.389
+   ],
+   "clearance_per_foot_mm": [
+    19.2,
+    13.0,
+    36.8,
+    46.4
+   ],
+   "crossed_step": 0,
+   "falls": 2,
+   "episodes": 10,
+   "speed_min_cm_s": 2.24,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 81.0,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 21.33,
+    "min_gap_mm": 61.89,
+    "problems": []
+   },
+   "max_jump_deg": 31.9,
+   "shoulder_swing_deg": [
+    31.1,
+    32.6
+   ]
+  },
+  "ruw mu=0.45": {
+   "speed_cm_s": 10.31,
+   "drift_cm": 0.37,
+   "yaw_deg": 0.53,
+   "rms_tilt_deg": 4.18,
+   "max_tilt_deg": 8.95,
+   "energy_J": 2.04,
+   "slip_m": 0.74,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.02,
+   "clearance_mm": 24.3,
+   "contact_share": [
+    0.665,
+    0.651,
+    0.447,
+    0.425
+   ],
+   "clearance_per_foot_mm": [
+    17.6,
+    17.0,
+    30.7,
+    31.8
+   ],
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 8.73,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 81.0,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 21.33,
+    "min_gap_mm": 61.89,
+    "problems": []
+   },
+   "max_jump_deg": 31.9,
+   "shoulder_swing_deg": [
+    31.1,
+    32.6
+   ]
+  },
+  "drempel 10 mm mu=0.45": {
+   "speed_cm_s": 7.89,
+   "drift_cm": 0.42,
+   "yaw_deg": 7.88,
+   "rms_tilt_deg": 5.04,
+   "max_tilt_deg": 14.06,
+   "energy_J": 2.0,
+   "slip_m": 0.72,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.65,
+   "clearance_mm": 26.0,
+   "contact_share": [
+    0.687,
+    0.626,
+    0.456,
+    0.434
+   ],
+   "clearance_per_foot_mm": [
+    16.9,
+    18.3,
+    35.2,
+    33.5
+   ],
+   "crossed_step": 8,
+   "falls": 1,
+   "episodes": 10,
+   "speed_min_cm_s": 2.82,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 81.0,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 21.33,
+    "min_gap_mm": 61.89,
+    "problems": []
+   },
+   "max_jump_deg": 31.9,
+   "shoulder_swing_deg": [
+    31.1,
+    32.6
+   ]
+  },
+  "drempel 20 mm mu=0.45": {
+   "speed_cm_s": 5.31,
+   "drift_cm": -5.71,
+   "yaw_deg": -17.79,
+   "rms_tilt_deg": 5.42,
+   "max_tilt_deg": 14.83,
+   "energy_J": 2.43,
+   "slip_m": 0.92,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.44,
+   "clearance_mm": 27.1,
+   "contact_share": [
+    0.634,
+    0.631,
+    0.499,
+    0.461
+   ],
+   "clearance_per_foot_mm": [
+    22.6,
+    22.0,
+    32.3,
+    31.7
+   ],
+   "crossed_step": 6,
+   "falls": 1,
+   "episodes": 10,
+   "speed_min_cm_s": 1.32,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 81.0,
+    "ground_err_mm": 0.04,
+    "past_shoulder_mm": 21.33,
+    "min_gap_mm": 61.89,
+    "problems": []
+   },
+   "max_jump_deg": 31.9,
+   "shoulder_swing_deg": [
+    31.1,
+    32.6
+   ]
+  }
+ },
+ "test_gang1e": {
+  "mu=0.30": {
+   "speed_cm_s": 12.95,
+   "drift_cm": 0.33,
+   "yaw_deg": 1.52,
+   "rms_tilt_deg": 4.2,
+   "max_tilt_deg": 6.71,
+   "energy_J": 1.46,
+   "slip_m": 1.34,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.49,
+   "clearance_mm": 18.4,
+   "contact_share": [
+    0.631,
+    0.555,
+    0.604,
+    0.632
+   ],
+   "clearance_per_foot_mm": [
+    20.0,
+    23.5,
+    16.4,
+    13.7
+   ],
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 10.06,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 74.7,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 3.45,
+    "min_gap_mm": 109.99,
+    "problems": []
+   },
+   "max_jump_deg": 19.6,
+   "shoulder_swing_deg": [
+    21.6,
+    20.2
+   ]
+  },
+  "mu=0.45": {
+   "speed_cm_s": 13.24,
+   "drift_cm": -2.11,
+   "yaw_deg": -0.21,
+   "rms_tilt_deg": 3.84,
+   "max_tilt_deg": 6.65,
+   "energy_J": 1.82,
+   "slip_m": 1.03,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.12,
+   "clearance_mm": 17.2,
+   "contact_share": [
+    0.559,
+    0.515,
+    0.625,
+    0.561
+   ],
+   "clearance_per_foot_mm": [
+    22.4,
+    23.5,
+    9.9,
+    12.7
+   ],
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 11.87,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 74.7,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 3.45,
+    "min_gap_mm": 109.99,
+    "problems": []
+   },
+   "max_jump_deg": 19.6,
+   "shoulder_swing_deg": [
+    21.6,
+    20.2
+   ]
+  },
+  "mu=0.80 (oude sim)": {
+   "speed_cm_s": 9.23,
+   "drift_cm": -3.01,
+   "yaw_deg": -3.0,
+   "rms_tilt_deg": 4.86,
+   "max_tilt_deg": 9.3,
+   "energy_J": 2.63,
+   "slip_m": 0.97,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.64,
+   "clearance_mm": 17.2,
+   "contact_share": [
+    0.564,
+    0.516,
+    0.521,
+    0.482
+   ],
+   "clearance_per_foot_mm": [
+    21.2,
+    20.0,
+    14.4,
+    13.3
+   ],
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 4.99,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 74.7,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 3.45,
+    "min_gap_mm": 109.99,
+    "problems": []
+   },
+   "max_jump_deg": 19.6,
+   "shoulder_swing_deg": [
+    21.6,
+    20.2
+   ]
+  },
+  "ruw mu=0.45": {
+   "speed_cm_s": 12.35,
+   "drift_cm": -2.53,
+   "yaw_deg": 0.71,
+   "rms_tilt_deg": 4.1,
+   "max_tilt_deg": 7.87,
+   "energy_J": 1.81,
+   "slip_m": 1.09,
+   "body_contact_share": 0.0,
+   "bob_mm": 3.38,
+   "clearance_mm": 17.2,
+   "contact_share": [
+    0.565,
+    0.541,
+    0.607,
+    0.573
+   ],
+   "clearance_per_foot_mm": [
+    23.0,
+    21.0,
+    11.8,
+    13.0
+   ],
+   "crossed_step": 0,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 11.33,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 74.7,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 3.45,
+    "min_gap_mm": 109.99,
+    "problems": []
+   },
+   "max_jump_deg": 19.6,
+   "shoulder_swing_deg": [
+    21.6,
+    20.2
+   ]
+  },
+  "drempel 10 mm mu=0.45": {
+   "speed_cm_s": 7.36,
+   "drift_cm": -0.13,
+   "yaw_deg": 1.25,
+   "rms_tilt_deg": 4.21,
+   "max_tilt_deg": 8.09,
+   "energy_J": 2.22,
+   "slip_m": 1.3,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.46,
+   "clearance_mm": 15.7,
+   "contact_share": [
+    0.574,
+    0.498,
+    0.683,
+    0.657
+   ],
+   "clearance_per_foot_mm": [
+    20.5,
+    21.4,
+    11.1,
+    10.0
+   ],
+   "crossed_step": 5,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 3.03,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 74.7,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 3.45,
+    "min_gap_mm": 109.99,
+    "problems": []
+   },
+   "max_jump_deg": 19.6,
+   "shoulder_swing_deg": [
+    21.6,
+    20.2
+   ]
+  },
+  "drempel 20 mm mu=0.45": {
+   "speed_cm_s": 3.1,
+   "drift_cm": 2.47,
+   "yaw_deg": 7.11,
+   "rms_tilt_deg": 5.21,
+   "max_tilt_deg": 11.82,
+   "energy_J": 2.4,
+   "slip_m": 1.52,
+   "body_contact_share": 0.0,
+   "bob_mm": 2.66,
+   "clearance_mm": 22.5,
+   "contact_share": [
+    0.593,
+    0.544,
+    0.69,
+    0.675
+   ],
+   "clearance_per_foot_mm": [
+    25.2,
+    25.2,
+    21.0,
+    18.6
+   ],
+   "crossed_step": 1,
+   "falls": 0,
+   "episodes": 10,
+   "speed_min_cm_s": 0.63,
+   "checks": {
+    "frames": 16,
+    "max_abs_angle": 74.7,
+    "ground_err_mm": 0.03,
+    "past_shoulder_mm": 3.45,
+    "min_gap_mm": 109.99,
+    "problems": []
+   },
+   "max_jump_deg": 19.6,
+   "shoulder_swing_deg": [
+    21.6,
+    20.2
+   ]
+  }
+ },
+ "checks": {
+  "frames": 16,
+  "max_abs_angle": 81.0,
+  "ground_err_mm": 0.04,
+  "past_shoulder_mm": 21.33,
+  "min_gap_mm": 61.89,
+  "problems": []
+ }
+}
