@@ -1,0 +1,8 @@
+# Bittle Studio: what stays on your own computer
+.venv/
+__pycache__/
+*.log
+test-results/
+.claude/
+# neck scans (photos + grids); the gaits in data/gangen/ and data/instellingen.json ARE tracked
+data/scans/
