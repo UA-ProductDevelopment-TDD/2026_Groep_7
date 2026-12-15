@@ -1,0 +1,50 @@
+{
+ "generatie": 40,
+ "midden": {
+  "frames": 12,
+  "order": {
+   "LV": 0,
+   "RA": 0.03,
+   "RV": 0.5,
+   "LA": 0.53
+  },
+  "duty": 0.6,
+  "H": 129,
+  "HF": 134,
+  "xcF": 2,
+  "xcR": -7,
+  "stride": 47,
+  "strideL": -52,
+  "strideR": 47,
+  "lift": 11,
+  "liftR": 25,
+  "kFront": -1,
+  "kRear": 1,
+  "fps": 17.5,
+  "cycleSeconds": 0.686
+ },
+ "beste": {
+  "frames": 12,
+  "order": {
+   "LV": 0,
+   "RA": 0.05,
+   "RV": 0.5,
+   "LA": 0.55
+  },
+  "duty": 0.61,
+  "H": 130,
+  "HF": 134,
+  "xcF": 2,
+  "xcR": -4,
+  "stride": 49,
+  "strideL": -54,
+  "strideR": 49,
+  "lift": 11,
+  "liftR": 25,
+  "kFront": -1,
+  "kRear": 1,
+  "fps": 16.8,
+  "cycleSeconds": 0.714
+ },
+ "score": 9.763683982116008
+}

@@ -1,0 +1,4 @@
+__pycache__/
+_sim_dock*.urdf
+resultaten*.json
+robotlog.txt
