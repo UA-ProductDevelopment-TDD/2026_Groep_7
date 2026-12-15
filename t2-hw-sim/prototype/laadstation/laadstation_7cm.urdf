@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!-- Gemaakt door maak_urdf.py, niet met de hand aanpassen.
+     Laadpunt (midden uiteinde tong): 74.4 mm boven de vloer. -->
+<robot name="laadstation_7cm">
+  <link name="basis">
+    <inertial><origin xyz="0.00000 0.00000 0.00100"/><mass value="0.0104"/><inertia ixx="4.235e-06" iyy="4.235e-06" izz="8.463e-06" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual>
+      <origin xyz="-0.03500 -0.03500 0.01600" rpy="3.141593 0.000000 1.570796"/>
+      <geometry><mesh filename="meshes/base.STL" scale="0.001 0.001 0.001"/></geometry>
+      <material name="basis_kleur"><color rgba="0.3 0.3 0.3 1"/></material>
+    </visual>
+    <collision><origin xyz="0.00000 0.00000 0.00100"/><geometry><cylinder radius="0.035" length="0.002"/></geometry></collision>
+  </link>
+  <link name="pilaar">
+    <inertial><origin xyz="0.00000 0.00000 0.07700"/><mass value="0.0718"/><inertia ixx="1.497e-04" iyy="1.356e-04" izz="1.583e-05" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual>
+      <origin xyz="-0.02500 -0.02500 0.00200" rpy="1.570796 0.000000 1.570796"/>
+      <geometry><mesh filename="meshes/Part1.STL" scale="0.001 0.001 0.001"/></geometry>
+      <material name="pilaar_kleur"><color rgba="0.55 0.55 0.6 1"/></material>
+    </visual>
+    <collision><origin xyz="0.00000 0.00000 0.07700"/><geometry><box size="0.01200 0.05000 0.15000"/></geometry></collision>
+  </link>
+  <link name="schuif">
+    <inertial><origin xyz="0.00000 0.00000 0.01750"/><mass value="0.0123"/><inertia ixx="4.291e-06" iyy="1.532e-06" izz="3.311e-06" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual>
+      <origin xyz="0.02320 -0.02720 -0.11500" rpy="0.000000 0.000000 1.570796"/>
+      <geometry><mesh filename="meshes/schuif.STL" scale="0.001 0.001 0.001"/></geometry>
+      <material name="schuif_kleur"><color rgba="1 0.8 0.2 1"/></material>
+    </visual>
+    <collision><origin xyz="0.00000 0.00000 0.01750"/><geometry><box size="0.01640 0.05440 0.03500"/></geometry></collision>
+    <collision><origin xyz="0.01570 0.00000 0.03350"/><geometry><box size="0.01500 0.01000 0.00300"/></geometry></collision>
+  </link>
+  <link name="laadpunt"/>
+  <joint name="basis_pilaar" type="fixed">
+    <parent link="basis"/><child link="pilaar"/><origin xyz="0.00000 0.00000 0.00000"/>
+  </joint>
+  <joint name="pilaar_schuif" type="fixed">
+    <parent link="basis"/><child link="schuif"/><origin xyz="0.00000 0.00000 0.04090"/>
+  </joint>
+  <joint name="schuif_laadpunt" type="fixed">
+    <parent link="schuif"/><child link="laadpunt"/><origin xyz="0.02320 0.00000 0.03350"/>
+  </joint>
+</robot>

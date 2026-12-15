@@ -1,0 +1,69 @@
+{
+ "vooruit": {
+  "frames": 16,
+  "order": {
+   "LV": 0,
+   "RA": 0.08,
+   "RV": 0.5,
+   "LA": 0.58
+  },
+  "duty": 0.64,
+  "H": 133,
+  "HF": 140,
+  "xcF": 17,
+  "xcR": -33,
+  "stride": 58,
+  "lift": 16,
+  "liftR": 34,
+  "kFront": -1,
+  "kRear": 1,
+  "fps": 11.8,
+  "cycleSeconds": 1.356
+ },
+ "links": {
+  "frames": 12,
+  "order": {
+   "LV": 0,
+   "RA": 0.03,
+   "RV": 0.5,
+   "LA": 0.53
+  },
+  "duty": 0.6,
+  "H": 129,
+  "HF": 134,
+  "xcF": 2,
+  "xcR": -7,
+  "stride": 47,
+  "strideL": -52,
+  "strideR": 47,
+  "lift": 11,
+  "liftR": 25,
+  "kFront": -1,
+  "kRear": 1,
+  "fps": 17.5,
+  "cycleSeconds": 0.686
+ },
+ "rechts": {
+  "frames": 12,
+  "order": {
+   "LV": 0,
+   "RA": 0.03,
+   "RV": 0.5,
+   "LA": 0.53
+  },
+  "duty": 0.6,
+  "H": 129,
+  "HF": 134,
+  "xcF": 2,
+  "xcR": -7,
+  "stride": 47,
+  "strideL": 47,
+  "strideR": -52,
+  "lift": 11,
+  "liftR": 25,
+  "kFront": -1,
+  "kRear": 1,
+  "fps": 17.5,
+  "cycleSeconds": 0.686
+ }
+}

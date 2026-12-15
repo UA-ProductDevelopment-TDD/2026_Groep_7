@@ -1,0 +1,23 @@
+{
+ "frames": 16,
+ "order": {
+  "LV": 0,
+  "RA": 0.08,
+  "RV": 0.5,
+  "LA": 0.58
+ },
+ "duty": 0.64,
+ "H": 133,
+ "HF": 140,
+ "xcF": 17,
+ "xcR": -33,
+ "stride": 58,
+ "lift": 16,
+ "liftR": 34,
+ "kFront": -1,
+ "kRear": 1,
+ "fps": 11.8,
+ "cycleSeconds": 1.356,
+ "strideL": -58,
+ "strideR": 58
+}
